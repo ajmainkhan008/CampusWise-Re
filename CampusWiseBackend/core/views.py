@@ -618,3 +618,12 @@ class InternshipBookmarkListView(APIView):
         serializer = InternshipSerializer(internships, many=True, context={'request': request})
         return Response(serializer.data)
 
+class APIHomeView(APIView):
+    """Simple public endpoint to confirm that the CampusWise API is running."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({
+            'message': 'CampusWise API is running',
+            'status': 'success'
+        })

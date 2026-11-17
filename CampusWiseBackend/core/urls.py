@@ -4,7 +4,9 @@ from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
 )
+
 from .views import (
+    APIHomeView,
     RegisterView,
     StudentProfileView,
     ChangePasswordView,
@@ -24,14 +26,17 @@ from .views import (
 )
 
 urlpatterns = [
-    # Auth
+    # API Home
+    path('', APIHomeView.as_view(), name='api_home'),
+
+    # Authentication
     path('auth/register/', RegisterView.as_view(), name='register'),
     path('auth/login/', TokenObtainPairView.as_view(), name='login'),
     path('auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('auth/me/', StudentProfileView.as_view(), name='student_profile'),
     path('auth/change-password/', ChangePasswordView.as_view(), name='change_password'),
 
-    # Admin Internship Management Endpoints
+    # Admin Internship Management
     path('internships/admin/stats/', InternshipAdminStatsView.as_view(), name='internship_admin_stats'),
     path('internships/admin/import/', InternshipImportView.as_view(), name='internship_admin_import'),
     path('internships/admin/drafts/', InternshipDraftListView.as_view(), name='internship_admin_drafts'),
@@ -48,4 +53,3 @@ urlpatterns = [
     path('internships/<int:internship_id>/bookmark/', InternshipBookmarkToggleView.as_view(), name='internship_bookmark_toggle'),
     path('internships/bookmarks/', InternshipBookmarkListView.as_view(), name='internship_bookmarks_list'),
 ]
-
