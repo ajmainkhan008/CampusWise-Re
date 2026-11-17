@@ -1,0 +1,687 @@
+
+/* =========================================
+   CAMPUSWISE - COMPACT ROUTINE MODULE
+========================================= */
+
+.routine-page {
+  --routine-blue: #2563eb;
+  --routine-dark: #172b4d;
+  --routine-muted: #64748b;
+  --routine-border: #e2e8f0;
+
+  width: 100%;
+  min-height: 100vh;
+  padding: 28px 24px;
+  background: #f5f7fc;
+  color: #1e293b;
+  font-family: inherit;
+}
+
+.routine-page * {
+  box-sizing: border-box;
+}
+
+/* =========================================
+   HERO SECTION
+========================================= */
+
+.routine-hero {
+  max-width: 1180px;
+  margin: 0 auto 24px;
+  padding: 34px 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-radius: 20px;
+  background: linear-gradient(
+    115deg,
+    #174be6 0%,
+    #4937d9 55%,
+    #25458e 100%
+  );
+  color: white;
+  box-shadow: 0 10px 25px rgba(30, 64, 175, 0.12);
+}
+
+.routine-eyebrow {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 7px 12px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 20px;
+  color: #dbeafe;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+.routine-hero h1 {
+  margin: 0 0 10px;
+  color: white;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 800;
+}
+
+.routine-hero p {
+  margin: 0;
+  color: #eff6ff;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.routine-print-btn {
+  padding: 12px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.17);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.routine-print-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* =========================================
+   MAIN SECTIONS
+========================================= */
+
+.routine-selector,
+.routine-today,
+.routine-weekly {
+  max-width: 1180px;
+  margin: 0 auto 24px;
+  padding: 24px;
+  background: white;
+  border: 1px solid var(--routine-border);
+  border-radius: 16px;
+  box-shadow: 0 4px 15px rgba(30, 41, 59, 0.035);
+}
+
+.routine-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.routine-section-heading h2 {
+  margin: 0 0 6px;
+  color: var(--routine-dark);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.routine-section-heading p {
+  margin: 0;
+  color: var(--routine-muted);
+  font-size: 13px;
+}
+
+.routine-current-profile {
+  padding: 9px 13px;
+  background: #eaf2ff;
+  border-radius: 9px;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* =========================================
+   SECTION & LAB SELECTOR
+========================================= */
+
+.routine-selector-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 16px;
+}
+
+.routine-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.routine-field label {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.routine-field select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d6dfeb;
+  border-radius: 9px;
+  background: white;
+  color: #334155;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.routine-apply-btn {
+  padding: 13px 21px;
+  border: none;
+  border-radius: 9px;
+  background: var(--routine-blue);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.routine-apply-btn:hover {
+  background: #1d4ed8;
+}
+
+/* =========================================
+   STATISTICS
+========================================= */
+
+.routine-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 1180px;
+  gap: 16px;
+  margin: 0 auto 24px;
+}
+
+.routine-stat-card {
+  padding: 21px;
+  border: 1px solid var(--routine-border);
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 4px 14px rgba(30, 41, 59, 0.035);
+}
+
+.routine-stat-card p {
+  margin: 0 0 12px;
+  color: var(--routine-muted);
+  font-size: 13px;
+}
+
+.routine-stat-card h2 {
+  margin: 0 0 8px;
+  color: #0f172a;
+  font-size: 27px;
+  font-weight: 800;
+}
+
+.routine-stat-card span {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* =========================================
+   TODAY'S CLASSES
+========================================= */
+
+.routine-today {
+  background: #f0f6ff;
+  border-color: #d2e5ff;
+}
+
+.routine-today-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* =========================================
+   CLASS CARDS
+========================================= */
+
+.routine-class-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid #3b82f6;
+  border-radius: 10px;
+  background: #eff6ff;
+}
+
+.routine-class-card.lab-class {
+  border-color: #99f6e4;
+  border-left-color: #14b8a6;
+  background: #ecfdf5;
+}
+
+.routine-class-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.routine-class-top strong {
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: #2563eb;
+  color: white;
+  font-size: 10px;
+}
+
+.routine-class-top span {
+  color: #1d4ed8;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.lab-class .routine-class-top strong {
+  background: #0d9488;
+}
+
+.lab-class .routine-class-top span {
+  color: #0f766e;
+}
+
+.routine-class-card h4 {
+  margin: 0 0 9px;
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.routine-class-card p {
+  margin: 4px 0;
+  color: #64748b;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.routine-class-time {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #dbeafe;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* =========================================
+   FULL ROUTINE SECTION
+========================================= */
+
+.routine-weekly {
+  max-width: 1000px;
+  padding: 22px;
+}
+
+.routine-view-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #f1f5f9;
+}
+
+.routine-view-buttons button {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.routine-view-buttons button.active {
+  background: white;
+  color: #1d4ed8;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.07);
+}
+
+.routine-search {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+}
+
+.routine-search:focus {
+  outline: 2px solid #bfdbfe;
+  border-color: #3b82f6;
+}
+
+/* =========================================
+   DAY FILTER BUTTONS
+========================================= */
+
+.routine-day-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.routine-day-filters button {
+  padding: 7px 11px;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.routine-day-filters button.active {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: white;
+}
+
+/* =========================================
+   COMPACT CENTERED WEEKLY GRID
+========================================= */
+
+.routine-grid-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.routine-weekly-grid {
+  display: grid;
+  grid-template-columns: 82px repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+  min-width: 760px;
+}
+
+/* Day headers */
+
+.routine-grid-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 34px;
+  padding: 6px 3px;
+  border-radius: 7px;
+  background: #fa5c7a;
+  color: white;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.routine-grid-header.time-header {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.routine-grid-header.today-header {
+  background: #2563eb;
+}
+
+.routine-today-badge {
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: #1d4ed8;
+  color: white;
+  font-size: 8px;
+}
+
+/* Time labels */
+
+.routine-time-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 66px;
+  padding: 5px 3px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 9px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* Grid cells */
+
+.routine-grid-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.routine-grid-cell.today-cell {
+  border-color: #bfdbfe;
+  background: #f0f7ff;
+}
+
+/* Smaller class cards inside grid */
+
+.routine-grid-cell .routine-class-card {
+  padding: 5px;
+  border-left-width: 2px;
+  border-radius: 5px;
+}
+
+.routine-grid-cell .routine-class-top {
+  gap: 3px;
+  margin-bottom: 4px;
+}
+
+.routine-grid-cell .routine-class-top strong {
+  padding: 3px 4px;
+  font-size: 8px;
+}
+
+.routine-grid-cell .routine-class-top span {
+  font-size: 8px;
+}
+
+.routine-grid-cell .routine-class-card h4 {
+  margin-bottom: 4px;
+  font-size: 9px;
+  line-height: 1.25;
+}
+
+.routine-grid-cell .routine-class-card p {
+  margin: 2px 0;
+  font-size: 8px;
+}
+
+.routine-grid-cell .routine-class-time {
+  margin-top: 5px;
+  padding-top: 4px;
+  font-size: 8px;
+  line-height: 1.3;
+}
+
+.routine-empty-slot {
+  color: #d8e0eb;
+  font-size: 17px;
+  text-align: center;
+}
+
+.routine-empty {
+  padding: 25px;
+  color: #64748b;
+  text-align: center;
+}
+
+/* =========================================
+   GRID FOOTER
+========================================= */
+
+.routine-grid-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.routine-grid-footer span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.routine-grid-footer button {
+  padding: 10px 14px;
+  border: 1px solid #a7f3d0;
+  border-radius: 8px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 1050px) {
+  .routine-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .routine-today-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .routine-page {
+    padding: 14px;
+  }
+
+  .routine-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 26px;
+  }
+
+  .routine-print-btn {
+    width: 100%;
+  }
+
+  .routine-selector,
+  .routine-today,
+  .routine-weekly {
+    padding: 15px;
+  }
+
+  .routine-section-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .routine-selector-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .routine-stats,
+  .routine-today-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .routine-grid-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* =========================================
+   PRINT / SAVE AS PDF
+========================================= */
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+
+  .routine-page {
+    width: 100%;
+    min-height: auto;
+    padding: 0;
+    background: white;
+  }
+
+  .routine-hero,
+  .routine-selector,
+  .routine-stats,
+  .routine-today,
+  .routine-view-buttons,
+  .routine-search,
+  .routine-day-filters,
+  .routine-grid-footer {
+    display: none !important;
+  }
+
+  .routine-weekly {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+  }
+
+  .routine-grid-scroll {
+    overflow: visible;
+  }
+
+  .routine-weekly-grid {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: 78px repeat(7, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .routine-grid-header {
+    min-height: 28px;
+    padding: 4px;
+    font-size: 9px;
+  }
+
+  .routine-time-cell,
+  .routine-grid-cell {
+    min-height: 62px;
+    padding: 3px;
+    break-inside: avoid;
+  }
+
+  .routine-grid-cell .routine-class-card {
+    padding: 4px;
+    break-inside: avoid;
+  }
+
+  .routine-page {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
