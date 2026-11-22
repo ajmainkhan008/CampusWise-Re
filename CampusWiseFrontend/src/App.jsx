@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard'
 import Profile from './pages/Profile'
 import Internships from './pages/Internships'
 import InternshipDetail from './pages/InternshipDetail'
+import Chatbot from './pages/Chatbot'
 import RoutinePage from './routine/RoutinePage'
 
 import AdminPanel from './pages/AdminPanel'
@@ -28,6 +29,7 @@ function App() {
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/routine" element={<RoutinePage />} />
       <Route path="/profile" element={<Profile />} />
+      <Route path="/chatbot" element={<Chatbot />} />
 
       <Route path="/internships" element={<Internships />} />
       <Route path="/internships/:id" element={<InternshipDetail />} />

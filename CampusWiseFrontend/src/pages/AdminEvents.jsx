@@ -53,6 +53,7 @@ function AdminEvents() {
     try {
       const response = await api.get('/events/admin/')
       setEvents(response.data)
+      setError('')
     } catch (err) {
       setError('Could not load events. Please try again.')
     }
@@ -78,8 +79,12 @@ function AdminEvents() {
     setError('')
     setSuccess('')
 
-    if (!form.title.trim() || !form.description.trim() ||
-        !form.date || !form.location.trim()) {
+    if (
+      !form.title.trim() ||
+      !form.description.trim() ||
+      !form.date ||
+      !form.location.trim()
+    ) {
       setError('Please fill in all required fields.')
       return
     }
@@ -104,6 +109,12 @@ function AdminEvents() {
       }
 
       resetForm()
+      setSuccess(
+        editingId
+          ? 'Event updated successfully.'
+          : 'Event created successfully.'
+      )
+
       await fetchEvents()
     } catch (err) {
       setError(
@@ -118,6 +129,7 @@ function AdminEvents() {
 
   const handleEdit = (event) => {
     const localDate = new Date(event.date)
+
     const formattedDate = new Date(
       localDate.getTime() - localDate.getTimezoneOffset() * 60000
     ).toISOString().slice(0, 16)
@@ -187,35 +199,34 @@ function AdminEvents() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center text-white">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center text-gray-700">
         Loading events...
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white">
+    <div className="min-h-screen bg-gray-50 text-gray-900">
 
-      {/* Header */}
-      <header className="border-b border-gray-800 px-6 py-4 flex justify-between items-center">
+      <header className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center shadow-sm">
         <div>
-          <h1 className="text-xl font-bold">
-            CampusWise <span className="text-blue-400">Admin</span>
+          <h1 className="text-xl font-bold text-gray-900">
+            CampusWise <span className="text-blue-600">Admin</span>
           </h1>
-          <p className="text-sm text-gray-400">Event Management</p>
+          <p className="text-sm text-gray-500">Event Management</p>
         </div>
 
         <div className="flex gap-3">
           <button
             onClick={() => navigate('/admin')}
-            className="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-sm"
+            className="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition"
           >
             Dashboard
           </button>
 
           <button
             onClick={logout}
-            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-sm"
+            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-medium transition"
           >
             Logout
           </button>
@@ -225,35 +236,35 @@ function AdminEvents() {
       <main className="max-w-6xl mx-auto p-6">
 
         <div className="mb-8">
-          <h2 className="text-2xl font-bold">Manage Events</h2>
-          <p className="text-gray-400 mt-2">
+          <h2 className="text-2xl font-bold text-gray-900">
+            Manage Events
+          </h2>
+          <p className="text-gray-500 mt-2">
             Create and manage campus events for students.
           </p>
         </div>
 
-        {/* Messages */}
         {error && (
-          <div className="mb-5 p-4 rounded-lg bg-red-900/40 border border-red-700 text-red-300">
+          <div className="mb-5 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700">
             {error}
           </div>
         )}
 
         {success && (
-          <div className="mb-5 p-4 rounded-lg bg-green-900/40 border border-green-700 text-green-300">
+          <div className="mb-5 p-4 rounded-lg bg-green-50 border border-green-200 text-green-700">
             {success}
           </div>
         )}
 
-        {/* Event Form */}
-        <section className="bg-gray-900 border border-gray-800 rounded-xl p-6 mb-10">
-          <h3 className="text-lg font-semibold mb-6">
+        <section className="bg-white border border-gray-200 rounded-xl p-6 mb-10 shadow-sm">
+          <h3 className="text-lg font-semibold text-gray-900 mb-6">
             {editingId ? 'Edit Event' : 'Create New Event'}
           </h3>
 
           <form onSubmit={handleSubmit} className="space-y-5">
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
                 Event Title *
               </label>
               <input
@@ -264,12 +275,12 @@ function AdminEvents() {
                 required
                 maxLength={200}
                 placeholder="Enter event title"
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 outline-none focus:border-blue-500"
+                className="w-full bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
             </div>
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
                 Description *
               </label>
               <textarea
@@ -279,13 +290,13 @@ function AdminEvents() {
                 required
                 rows={4}
                 placeholder="Describe the event..."
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 outline-none focus:border-blue-500"
+                className="w-full bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label className="block text-sm text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
                   Date and Time *
                 </label>
                 <input
@@ -294,12 +305,12 @@ function AdminEvents() {
                   value={form.date}
                   onChange={handleChange}
                   required
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 outline-none focus:border-blue-500"
+                  className="w-full bg-white text-gray-900 border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               <div>
-                <label className="block text-sm text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
                   Location *
                 </label>
                 <input
@@ -310,33 +321,33 @@ function AdminEvents() {
                   required
                   maxLength={200}
                   placeholder="Enter event location"
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 outline-none focus:border-blue-500"
+                  className="w-full bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
                 Visibility
               </label>
               <select
                 name="visibility"
                 value={form.visibility}
                 onChange={handleChange}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 outline-none focus:border-blue-500"
+                className="w-full bg-white text-gray-900 border border-gray-300 rounded-lg px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               >
                 <option value="students">Students Only</option>
                 <option value="public">Public</option>
               </select>
             </div>
 
-            <label className="flex items-center gap-3 text-sm text-gray-300">
+            <label className="flex items-center gap-3 text-sm text-gray-700">
               <input
                 type="checkbox"
                 name="is_published"
                 checked={form.is_published}
                 onChange={handleChange}
-                className="w-4 h-4 accent-blue-500"
+                className="w-4 h-4 accent-blue-600"
               />
               Publish this event immediately
             </label>
@@ -345,7 +356,7 @@ function AdminEvents() {
               <button
                 type="submit"
                 disabled={saving}
-                className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-6 py-3 rounded-lg font-medium"
+                className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-3 rounded-lg font-medium transition"
               >
                 {saving
                   ? 'Saving...'
@@ -358,7 +369,7 @@ function AdminEvents() {
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="bg-gray-700 hover:bg-gray-600 px-6 py-3 rounded-lg"
+                  className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg transition"
                 >
                   Cancel
                 </button>
@@ -368,56 +379,57 @@ function AdminEvents() {
           </form>
         </section>
 
-        {/* Events List */}
         <section>
           <div className="flex justify-between items-center mb-5">
-            <h3 className="text-lg font-semibold">
+            <h3 className="text-lg font-semibold text-gray-900">
               Existing Events ({events.length})
             </h3>
 
             <button
               onClick={fetchEvents}
-              className="text-sm text-blue-400 hover:text-blue-300"
+              className="text-sm text-blue-600 hover:text-blue-800 font-medium"
             >
               Refresh
             </button>
           </div>
 
           {events.length === 0 ? (
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-10 text-center">
-              <p className="text-gray-400">No events have been created yet.</p>
+            <div className="bg-white border border-gray-200 rounded-xl p-10 text-center shadow-sm">
+              <p className="text-gray-500">
+                No events have been created yet.
+              </p>
             </div>
           ) : (
             <div className="space-y-4">
               {events.map((event) => (
                 <div
                   key={event.id}
-                  className="bg-gray-900 border border-gray-800 rounded-xl p-5"
+                  className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm"
                 >
                   <div className="flex flex-col md:flex-row md:justify-between gap-5">
 
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center gap-2 mb-3">
-                        <h4 className="text-lg font-semibold">
+                        <h4 className="text-lg font-semibold text-gray-900">
                           {event.title}
                         </h4>
 
                         <span className={`text-xs px-3 py-1 rounded-full ${
                           event.is_published
-                            ? 'bg-green-900/50 text-green-300'
-                            : 'bg-yellow-900/50 text-yellow-300'
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-yellow-100 text-yellow-700'
                         }`}>
                           {event.is_published ? 'Published' : 'Unpublished'}
                         </span>
 
-                        <span className="text-xs px-3 py-1 rounded-full bg-blue-900/50 text-blue-300">
+                        <span className="text-xs px-3 py-1 rounded-full bg-blue-100 text-blue-700">
                           {event.visibility === 'students'
                             ? 'Students Only'
                             : 'Public'}
                         </span>
                       </div>
 
-                      <p className="text-gray-400 text-sm mb-3 whitespace-pre-wrap">
+                      <p className="text-gray-600 text-sm mb-3 whitespace-pre-wrap">
                         {event.description}
                       </p>
 
@@ -430,21 +442,21 @@ function AdminEvents() {
                     <div className="flex flex-wrap md:flex-col gap-2">
                       <button
                         onClick={() => handleEdit(event)}
-                        className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-sm"
+                        className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm transition"
                       >
                         Edit
                       </button>
 
                       <button
                         onClick={() => togglePublish(event)}
-                        className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm"
+                        className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm transition"
                       >
                         {event.is_published ? 'Unpublish' : 'Publish'}
                       </button>
 
                       <button
                         onClick={() => handleDelete(event.id)}
-                        className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg text-sm"
+                        className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition"
                       >
                         Delete
                       </button>
