@@ -10,6 +10,7 @@ from .services import process_document
 from .retrieval import search_documents
 from .campus_retrieval import search_campus_information
 from .llm import generate_answer, normalize_query
+from .speech import transcribe_audio
 
 
 class IsCampusWiseAdmin(IsAuthenticated):
@@ -176,13 +177,49 @@ class ChatView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        conversation_history = request.data.get('history', [])
+
+        if not isinstance(conversation_history, list):
+            return Response(
+                {'error': 'Conversation history must be a list.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        validated_history = []
+
+        for message in conversation_history[-10:]:
+            if not isinstance(message, dict):
+                continue
+
+            role = message.get('role')
+            content = message.get('content')
+
+            if role not in ['user', 'assistant']:
+                continue
+
+            if not isinstance(content, str):
+                continue
+
+            content = content.strip()
+
+            if not content or len(content) > 2000:
+                continue
+
+            validated_history.append({
+                'role': role,
+                'content': content,
+            })
+
         try:
             is_student = (
                 request.user.is_authenticated
                 and request.user.role == 'student'
             )
 
-            normalized_question = normalize_query(question)
+            normalized_question = normalize_query(
+                question,
+                validated_history
+            )
 
             retrieved_chunks = search_documents(
                 normalized_question
@@ -196,7 +233,8 @@ class ChatView(APIView):
             answer = generate_answer(
                 question,
                 retrieved_chunks,
-                campus_information
+                campus_information,
+                validated_history
             )
 
             sources = [
@@ -233,12 +271,65 @@ class ChatView(APIView):
                 status=status.HTTP_200_OK
             )
 
-        except Exception:
+        except Exception as e:
+            print('CHATBOT ERROR:', str(e))
+
             return Response(
                 {
                     'error': (
                         'Something went wrong while generating '
                         'the answer. Please try again.'
+                    )
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class AudioTranscriptionView(APIView):
+    permission_classes = [AllowAny]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        audio_file = request.FILES.get('audio')
+
+        if not audio_file:
+            return Response(
+                {'error': 'Please provide an audio recording.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if audio_file.size == 0:
+            return Response(
+                {'error': 'The audio recording is empty.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if audio_file.size > 25 * 1024 * 1024:
+            return Response(
+                {'error': 'Audio size cannot exceed 25 MB.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            transcription = transcribe_audio(audio_file)
+
+            if not transcription:
+                return Response(
+                    {'error': 'No speech could be detected.'},
+                    status=status.HTTP_422_UNPROCESSABLE_ENTITY
+                )
+
+            return Response(
+                {'transcription': transcription},
+                status=status.HTTP_200_OK
+            )
+
+        except Exception:
+            return Response(
+                {
+                    'error': (
+                        'Audio transcription failed. '
+                        'Please try again.'
                     )
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR

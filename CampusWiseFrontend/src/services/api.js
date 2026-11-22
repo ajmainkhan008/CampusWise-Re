@@ -18,6 +18,11 @@ api.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`
   }
 
+  // Handle audio uploads and other FormData requests.
+  if (config.data instanceof FormData) {
+    config.headers['Content-Type'] = undefined
+  }
+
   return config
 })
 
