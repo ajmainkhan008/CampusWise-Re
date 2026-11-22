@@ -9,7 +9,7 @@ from .models import Document
 from .services import process_document
 from .retrieval import search_documents
 from .campus_retrieval import search_campus_information
-from .llm import generate_answer
+from .llm import generate_answer, normalize_query
 
 
 class IsCampusWiseAdmin(IsAuthenticated):
@@ -182,10 +182,14 @@ class ChatView(APIView):
                 and request.user.role == 'student'
             )
 
-            retrieved_chunks = search_documents(question)
+            normalized_question = normalize_query(question)
+
+            retrieved_chunks = search_documents(
+                normalized_question
+            )
 
             campus_information = search_campus_information(
-                question,
+                normalized_question,
                 is_student=is_student
             )
 

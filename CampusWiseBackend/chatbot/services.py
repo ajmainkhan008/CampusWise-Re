@@ -13,7 +13,7 @@ def get_embedding_model():
 
     if _embedding_model is None:
         _embedding_model = SentenceTransformer(
-            'sentence-transformers/all-MiniLM-L6-v2'
+            'intfloat/multilingual-e5-small'
         )
 
     return _embedding_model
@@ -58,7 +58,6 @@ def process_document(document):
 
             for page_number, page in enumerate(reader.pages, start=1):
                 page_text = page.extract_text() or ''
-
                 page_chunks = split_text(page_text)
 
                 for chunk in page_chunks:
@@ -68,13 +67,14 @@ def process_document(document):
                     })
 
         if not all_chunks:
-            raise ValueError(
-                'No extractable text found in this PDF.'
-            )
+            raise ValueError('No extractable text found in this PDF.')
 
         model = get_embedding_model()
 
-        texts = [chunk['content'] for chunk in all_chunks]
+        texts = [
+            f"passage: {chunk['content']}"
+            for chunk in all_chunks
+        ]
 
         embeddings = model.encode(
             texts,
@@ -84,9 +84,7 @@ def process_document(document):
             normalize_embeddings=True,
         )
 
-        DocumentChunk.objects.filter(
-            document=document
-        ).delete()
+        DocumentChunk.objects.filter(document=document).delete()
 
         chunk_objects = []
 
@@ -113,5 +111,4 @@ def process_document(document):
         document.status = 'failed'
         document.error_message = str(error)
         document.save(update_fields=['status', 'error_message'])
-
         raise

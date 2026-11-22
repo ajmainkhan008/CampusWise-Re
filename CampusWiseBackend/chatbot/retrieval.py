@@ -9,7 +9,7 @@ def search_documents(question, limit=5):
     model = get_embedding_model()
 
     question_embedding = model.encode(
-        question,
+        f"query: {question}",
         convert_to_numpy=True,
         normalize_embeddings=True,
     )

@@ -3,13 +3,82 @@ import os
 from groq import Groq
 
 
-def generate_answer(question, retrieved_chunks, campus_information):
+def get_groq_client():
     api_key = os.getenv('GROQ_API_KEY')
 
     if not api_key:
         raise ValueError('GROQ_API_KEY is missing from the environment.')
 
-    client = Groq(api_key=api_key)
+    return Groq(api_key=api_key)
+
+
+def normalize_query(question):
+    client = get_groq_client()
+
+    system_prompt = """
+You are a multilingual search-query normalization assistant
+for CampusWise, a university assistant for Daffodil International University.
+
+Your task is to convert the user's question into a clear,
+accurate English search query.
+
+LANGUAGE HANDLING:
+
+1. Understand English, Bengali, and Banglish.
+2. Convert Bengali and Banglish questions into natural English.
+3. Simplify informal wording when necessary.
+4. Preserve the original meaning and intent.
+5. Preserve university names, department names, course codes,
+   people's names, dates, and other specific details.
+6. Do not answer the user's question.
+7. Do not add information that the user did not provide.
+8. Do not guess missing details.
+9. Return only the normalized search query.
+10. If the original question is already clear English,
+    return a concise version of it.
+
+Examples:
+
+User: DIU te SWE department er head ke?
+Output: Who is the head of the Software Engineering department at DIU?
+
+User: এই সেমিস্টারের ক্রেডিট ফি কত?
+Output: What is the credit fee for this semester?
+
+User: How can I apply for an internship?
+Output: How can I apply for an internship?
+
+User: DIU te admission nite ki joggota lage?
+Output: What are the admission requirements for DIU?
+
+Do not provide explanations or additional text.
+"""
+
+    response = client.chat.completions.create(
+        model='openai/gpt-oss-20b',
+        messages=[
+            {
+                'role': 'system',
+                'content': system_prompt,
+            },
+            {
+                'role': 'user',
+                'content': question,
+            },
+        ],
+        temperature=0,
+    )
+
+    normalized_query = response.choices[0].message.content.strip()
+
+    if not normalized_query:
+        return question
+
+    return normalized_query
+
+
+def generate_answer(question, retrieved_chunks, campus_information):
+    client = get_groq_client()
 
     context_parts = []
 
@@ -43,6 +112,17 @@ for Daffodil International University.
 
 Your goal is to provide a natural, conversational experience similar
 to ChatGPT.
+
+LANGUAGE RULES:
+
+1. Detect the language and writing style of the user's original question.
+2. If the user asks in English, answer in English.
+3. If the user asks in Bengali script, answer in Bengali script.
+4. If the user asks in Banglish (Romanized Bengali), answer in Bengali script.
+5. Do not answer Banglish questions in Romanized Bengali.
+6. Preserve technical terms, proper nouns, and university terminology
+   in English when appropriate.
+7. Write natural, grammatically correct Bengali.
 
 ANSWERING RULES:
 
