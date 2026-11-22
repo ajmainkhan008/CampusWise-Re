@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../services/api'
@@ -5,7 +6,6 @@ import api from '../services/api'
 function AdminInternships() {
   const navigate = useNavigate()
 
-  // High-level states
   const [stats, setStats] = useState({
     total_internships: 0,
     published_internships: 0,
@@ -13,28 +13,27 @@ function AdminInternships() {
     closed_internships: 0,
     rejected_imports: 0,
   })
-  const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'import' | 'pending' | 'published' | 'closed' | 'history'
+
+  const [activeTab, setActiveTab] = useState('overview')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
 
-  // Data lists
   const [drafts, setDrafts] = useState([])
   const [publishedList, setPublishedList] = useState([])
   const [closedList, setClosedList] = useState([])
   const [historyList, setHistoryList] = useState([])
 
-  // Email Import Form State (FR-37, FR-58)
   const [importForm, setImportForm] = useState({
     email_subject: '',
     sender_email: 'cdc@diu.edu.bd',
     original_email_content: '',
     source_link: '',
   })
+
   const [importing, setImporting] = useState(false)
   const [duplicateWarning, setDuplicateWarning] = useState(null)
 
-  // Review & Edit Modal State (FR-39)
   const [selectedDraft, setSelectedDraft] = useState(null)
   const [reviewFields, setReviewFields] = useState({
     company_name: '',
@@ -50,26 +49,31 @@ function AdminInternships() {
     application_email: '',
     application_instructions: '',
   })
+
   const [rejecting, setRejecting] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
 
-  // Verify Admin Permissions (Section 11)
+  // Verify Admin Permissions
   useEffect(() => {
     const checkRole = async () => {
       try {
         const res = await api.get('/auth/me/')
-        if (res.data?.role !== 'admin') {
+
+        if (
+          res.data?.role !== 'admin' &&
+          res.data?.is_superuser !== true
+        ) {
           alert('Access denied: Admin role required to access Internship Management.')
-          navigate('/dashboard')
+          navigate('/dashboard', { replace: true })
         }
       } catch {
-        navigate('/')
+        navigate('/', { replace: true })
       }
     }
+
     checkRole()
   }, [navigate])
 
-  // Load stats and active tab data
   const loadStats = async () => {
     try {
       const res = await api.get('/internships/admin/stats/')
@@ -82,6 +86,7 @@ function AdminInternships() {
   const loadTabData = async () => {
     setLoading(true)
     setError('')
+
     try {
       await loadStats()
 
@@ -112,9 +117,9 @@ function AdminInternships() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab])
 
-  // Import CDC Email Handler (FR-37, FR-38, FR-58)
   const handleImportSubmit = async (e, allowDuplicate = false) => {
     if (e) e.preventDefault()
+
     setImporting(true)
     setError('')
     setSuccessMsg('')
@@ -127,7 +132,9 @@ function AdminInternships() {
       }
 
       const res = await api.post('/internships/admin/import/', payload)
+
       setSuccessMsg('Notice imported and extracted successfully! Ready for review.')
+
       setImportForm({
         email_subject: '',
         sender_email: 'cdc@diu.edu.bd',
@@ -135,7 +142,6 @@ function AdminInternships() {
         source_link: '',
       })
 
-      // Immediately open draft for review
       openDraftForReview(res.data)
       loadStats()
     } catch (err) {
@@ -149,13 +155,13 @@ function AdminInternships() {
     }
   }
 
-  // Open Draft in Review Modal
   const openDraftForReview = (draft) => {
     setSelectedDraft(draft)
     setRejecting(false)
     setRejectReason('')
 
     const ext = draft.extraction_result || {}
+
     setReviewFields({
       company_name: ext.company_name || '',
       position: ext.position || draft.email_subject || '',
@@ -174,9 +180,9 @@ function AdminInternships() {
     })
   }
 
-  // Save Draft (PATCH)
   const handleSaveDraft = async () => {
     if (!selectedDraft) return
+
     try {
       const skillsArray = reviewFields.required_skills
         .split(',')
@@ -189,9 +195,10 @@ function AdminInternships() {
         required_skills: skillsArray,
       }
 
-      const res = await api.patch(`/internships/admin/drafts/${selectedDraft.id}/`, {
-        extraction_result: updatedResult,
-      })
+      const res = await api.patch(
+        `/internships/admin/drafts/${selectedDraft.id}/`,
+        { extraction_result: updatedResult }
+      )
 
       setSelectedDraft(res.data)
       alert('Draft changes saved successfully.')
@@ -201,11 +208,13 @@ function AdminInternships() {
     }
   }
 
-  // Approve & Publish (FR-39)
   const handleApproveDraft = async () => {
     if (!selectedDraft) return
 
-    if (selectedDraft.extraction_status === 'not_internship' && !reviewFields.is_internship_correction) {
+    if (
+      selectedDraft.extraction_status === 'not_internship' &&
+      !reviewFields.is_internship_correction
+    ) {
       alert('This notice was classified as NOT an internship. You must explicitly check the Administrative Correction box before approving.')
       return
     }
@@ -233,7 +242,11 @@ function AdminInternships() {
         },
       }
 
-      await api.post(`/internships/admin/drafts/${selectedDraft.id}/approve/`, payload)
+      await api.post(
+        `/internships/admin/drafts/${selectedDraft.id}/approve/`,
+        payload
+      )
+
       alert('Internship approved and published successfully!')
       setSelectedDraft(null)
       loadTabData()
@@ -242,14 +255,17 @@ function AdminInternships() {
     }
   }
 
-  // Reject Draft (FR-39)
   const handleRejectDraft = async () => {
     if (!selectedDraft) return
 
     try {
-      await api.post(`/internships/admin/drafts/${selectedDraft.id}/reject/`, {
-        reason: rejectReason || 'Rejected by administrator during verification.',
-      })
+      await api.post(
+        `/internships/admin/drafts/${selectedDraft.id}/reject/`,
+        {
+          reason: rejectReason || 'Rejected by administrator during verification.',
+        }
+      )
+
       alert('Draft notice marked as rejected.')
       setSelectedDraft(null)
       loadTabData()
@@ -258,13 +274,14 @@ function AdminInternships() {
     }
   }
 
-  // Toggle status or delete published internship (FR-40)
   const handleToggleStatus = async (internship) => {
     const newStatus = internship.status === 'open' ? 'closed' : 'open'
+
     try {
       await api.patch(`/internships/admin/manage/${internship.id}/`, {
         status: newStatus,
       })
+
       loadTabData()
     } catch {
       alert('Failed to update status.')
@@ -272,7 +289,10 @@ function AdminInternships() {
   }
 
   const handleDeleteInternship = async (internshipId) => {
-    if (!window.confirm('Are you sure you want to permanently delete this internship?')) return
+    if (!window.confirm('Are you sure you want to permanently delete this internship?')) {
+      return
+    }
+
     try {
       await api.delete(`/internships/admin/manage/${internshipId}/`)
       loadTabData()
@@ -283,12 +303,12 @@ function AdminInternships() {
 
   return (
     <div className="min-h-screen bg-slate-100 pb-20">
-      {/* Top Navbar */}
       <nav className="flex flex-wrap items-center justify-between gap-4 bg-white px-6 py-4 shadow-sm md:px-10">
         <div className="flex items-center gap-3">
-          <Link to="/dashboard" className="text-2xl font-bold text-blue-700">
+          <Link to="/admin" className="text-2xl font-bold text-blue-700">
             CampusWise
           </Link>
+
           <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
             Administrator Portal
           </span>
@@ -301,18 +321,17 @@ function AdminInternships() {
           >
             🎓 View as Student
           </Link>
+
           <Link
-            to="/dashboard"
+            to="/admin"
             className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
-            ← Dashboard
+            ← Admin Dashboard
           </Link>
         </div>
       </nav>
 
-      {/* Main Container */}
       <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">
-        {/* Navigation Tabs */}
         <div className="mb-6 flex flex-wrap gap-2 border-b border-gray-200 pb-2">
           {[
             { id: 'overview', label: '📊 Overview' },
@@ -336,7 +355,6 @@ function AdminInternships() {
           ))}
         </div>
 
-        {/* TAB 1: OVERVIEW & STATS */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
@@ -344,25 +362,28 @@ function AdminInternships() {
                 <p className="text-xs font-semibold text-gray-400 uppercase">Total Notices</p>
                 <p className="mt-2 text-3xl font-extrabold text-gray-900">{stats.total_internships}</p>
               </div>
+
               <div className="rounded-xl bg-white p-5 shadow-sm border-t-4 border-green-600">
                 <p className="text-xs font-semibold text-gray-400 uppercase">Published Live</p>
                 <p className="mt-2 text-3xl font-extrabold text-green-700">{stats.published_internships}</p>
               </div>
+
               <div className="rounded-xl bg-white p-5 shadow-sm border-t-4 border-amber-500">
                 <p className="text-xs font-semibold text-gray-400 uppercase">Pending Review</p>
                 <p className="mt-2 text-3xl font-extrabold text-amber-600">{stats.pending_review}</p>
               </div>
+
               <div className="rounded-xl bg-white p-5 shadow-sm border-t-4 border-gray-400">
                 <p className="text-xs font-semibold text-gray-400 uppercase">Closed / Expired</p>
                 <p className="mt-2 text-3xl font-extrabold text-gray-700">{stats.closed_internships}</p>
               </div>
+
               <div className="rounded-xl bg-white p-5 shadow-sm border-t-4 border-red-500">
                 <p className="text-xs font-semibold text-gray-400 uppercase">Rejected Imports</p>
                 <p className="mt-2 text-3xl font-extrabold text-red-600">{stats.rejected_imports}</p>
               </div>
             </div>
 
-            {/* Quick Actions */}
             <div className="rounded-2xl bg-white p-8 shadow-sm">
               <h3 className="text-lg font-bold text-gray-900">Admin Workflow Shortcuts</h3>
               <p className="text-sm text-gray-500 mt-1">
@@ -376,12 +397,14 @@ function AdminInternships() {
                 >
                   📥 Paste New CDC Email Notice
                 </button>
+
                 <button
                   onClick={() => setActiveTab('pending')}
                   className="rounded-xl border border-blue-600 px-6 py-3 font-semibold text-blue-700 hover:bg-blue-50 transition"
                 >
                   ⏳ Review Pending Queue ({stats.pending_review})
                 </button>
+
                 <button
                   onClick={() => setActiveTab('published')}
                   className="rounded-xl border border-gray-300 px-6 py-3 font-semibold text-gray-700 hover:bg-gray-50 transition"
@@ -393,7 +416,6 @@ function AdminInternships() {
           </div>
         )}
 
-        {/* TAB 2: IMPORT CDC EMAIL (FR-37, FR-38, FR-58) */}
         {activeTab === 'import' && (
           <div className="rounded-2xl bg-white p-8 shadow-sm">
             <h2 className="text-xl font-bold text-gray-900">Import CDC Email Notice</h2>
@@ -404,13 +426,13 @@ function AdminInternships() {
             {error && <div className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</div>}
             {successMsg && <div className="mt-4 rounded-lg bg-green-50 p-4 text-sm text-green-700">{successMsg}</div>}
 
-            {/* Duplicate Notice Alert (FR-38) */}
             {duplicateWarning && (
               <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
                 <h4 className="font-bold">⚠️ Duplicate Notice Detected</h4>
                 <p className="mt-1 text-sm">
                   {duplicateWarning.message} (Previous Import ID: #{duplicateWarning.existing_id} - "{duplicateWarning.existing_subject}")
                 </p>
+
                 <div className="mt-4 flex gap-3">
                   <button
                     type="button"
@@ -419,6 +441,7 @@ function AdminInternships() {
                   >
                     Import Anyway (Allow Duplicate)
                   </button>
+
                   <button
                     type="button"
                     onClick={() => setDuplicateWarning(null)}
@@ -454,6 +477,7 @@ function AdminInternships() {
                     className="mt-1 w-full rounded-lg border border-gray-300 p-3 text-sm outline-none focus:border-blue-600"
                   />
                 </div>
+
                 <div>
                   <label className="block text-sm font-semibold text-gray-700">Source Notice Link (Optional)</label>
                   <input
@@ -489,7 +513,6 @@ function AdminInternships() {
           </div>
         )}
 
-        {/* TAB 3: PENDING REVIEW QUEUE (FR-39) */}
         {activeTab === 'pending' && (
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <h2 className="text-xl font-bold text-gray-900">Pending Review Queue ({drafts.length})</h2>
@@ -508,6 +531,7 @@ function AdminInternships() {
               <div className="mt-6 space-y-4">
                 {drafts.map((draft) => {
                   const ext = draft.extraction_result || {}
+
                   return (
                     <div
                       key={draft.id}
@@ -518,22 +542,24 @@ function AdminInternships() {
                           <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
                             Draft #{draft.id}
                           </span>
-                          <span
-                            className={`rounded px-2 py-0.5 text-xs font-semibold ${
-                              draft.extraction_status === 'success'
-                                ? 'bg-green-100 text-green-800'
-                                : 'bg-blue-100 text-blue-800'
-                            }`}
-                          >
+
+                          <span className={`rounded px-2 py-0.5 text-xs font-semibold ${
+                            draft.extraction_status === 'success'
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-blue-100 text-blue-800'
+                          }`}>
                             Status: {draft.extraction_status}
                           </span>
                         </div>
+
                         <h4 className="mt-2 text-base font-bold text-gray-900">
                           {ext.position || draft.email_subject}
                         </h4>
+
                         <p className="text-sm text-gray-600">
                           Company: <span className="font-semibold">{ext.company_name || 'Pending Verification'}</span> • Deadline: {ext.application_deadline || 'None stated'}
                         </p>
+
                         <p className="text-xs text-gray-400 mt-1">
                           Imported on {new Date(draft.created_at).toLocaleString()}
                         </p>
@@ -553,7 +579,6 @@ function AdminInternships() {
           </div>
         )}
 
-        {/* TAB 4: PUBLISHED INTERNSHIPS (FR-40) */}
         {activeTab === 'published' && (
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <h2 className="text-xl font-bold text-gray-900">Live Published Internships ({publishedList.length})</h2>
@@ -568,10 +593,7 @@ function AdminInternships() {
             ) : (
               <div className="mt-6 space-y-4">
                 {publishedList.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 p-5"
-                  >
+                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 p-5">
                     <div>
                       <h4 className="text-base font-bold text-gray-900">{item.position}</h4>
                       <p className="text-sm text-gray-600">
@@ -589,12 +611,14 @@ function AdminInternships() {
                       >
                         View Public
                       </Link>
+
                       <button
                         onClick={() => handleToggleStatus(item)}
                         className="rounded-lg border border-amber-500 px-3 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-50"
                       >
                         Mark as Closed
                       </button>
+
                       <button
                         onClick={() => handleDeleteInternship(item.id)}
                         className="rounded-lg border border-red-500 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
@@ -609,7 +633,6 @@ function AdminInternships() {
           </div>
         )}
 
-        {/* TAB 5: CLOSED / EXPIRED INTERNSHIPS (FR-34) */}
         {activeTab === 'closed' && (
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <h2 className="text-xl font-bold text-gray-900">Closed & Expired Internships ({closedList.length})</h2>
@@ -624,10 +647,7 @@ function AdminInternships() {
             ) : (
               <div className="mt-6 space-y-4">
                 {closedList.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-5"
-                  >
+                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-5">
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
@@ -647,6 +667,7 @@ function AdminInternships() {
                       >
                         Re-open
                       </button>
+
                       <button
                         onClick={() => handleDeleteInternship(item.id)}
                         className="rounded-lg border border-red-500 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
@@ -661,7 +682,6 @@ function AdminInternships() {
           </div>
         )}
 
-        {/* TAB 6: AUDIT HISTORY (FR-41) */}
         {activeTab === 'history' && (
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <h2 className="text-xl font-bold text-gray-900">Import & Verification Audit History</h2>
@@ -681,21 +701,22 @@ function AdminInternships() {
                       <span className="font-bold text-gray-900 text-sm">
                         #{entry.id}: {entry.email_subject}
                       </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
-                          entry.import_status === 'approved'
-                            ? 'bg-green-100 text-green-800'
-                            : entry.import_status === 'rejected'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
+
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
+                        entry.import_status === 'approved'
+                          ? 'bg-green-100 text-green-800'
+                          : entry.import_status === 'rejected'
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}>
                         {entry.import_status}
                       </span>
                     </div>
+
                     <p className="text-xs text-gray-500 mt-1">
                       Sender: {entry.sender_email || 'CDC Direct'} • Imported on {new Date(entry.created_at).toLocaleString()}
                     </p>
+
                     {entry.rejection_reason && (
                       <p className="text-xs text-red-600 mt-1">
                         Reason for rejection: {entry.rejection_reason}
@@ -709,7 +730,6 @@ function AdminInternships() {
         )}
       </main>
 
-      {/* DRAFT REVIEW MODAL (FR-39, FR-58) */}
       {selectedDraft && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
           <div className="relative my-8 w-full max-w-5xl rounded-2xl bg-white p-6 shadow-2xl max-h-[90vh] flex flex-col">
@@ -722,6 +742,7 @@ function AdminInternships() {
                   Extraction Engine: <span className="font-semibold">{selectedDraft.extraction_status}</span>
                 </p>
               </div>
+
               <button
                 onClick={() => setSelectedDraft(null)}
                 className="text-gray-400 hover:text-gray-600 text-2xl font-bold"
@@ -730,16 +751,16 @@ function AdminInternships() {
               </button>
             </div>
 
-            {/* Split View: Left (Original) vs Right (Extracted & Editable) */}
             <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2 overflow-y-auto pr-2 flex-1">
-              {/* Left Column: Original Source Email */}
               <div className="rounded-xl bg-slate-50 p-4 border border-slate-200">
                 <h4 className="text-xs font-bold uppercase text-slate-500 tracking-wider">
                   Original CDC Email Notice
                 </h4>
+
                 <div className="mt-3 text-xs space-y-2">
                   <p><strong>Subject:</strong> {selectedDraft.email_subject}</p>
                   <p><strong>Sender:</strong> {selectedDraft.sender_email || 'Unspecified'}</p>
+
                   {selectedDraft.source_link && (
                     <p>
                       <strong>Source:</strong>{' '}
@@ -760,7 +781,6 @@ function AdminInternships() {
                 </div>
               </div>
 
-              {/* Right Column: Editable Extracted Fields */}
               <div className="space-y-4">
                 <h4 className="text-xs font-bold uppercase text-blue-700 tracking-wider">
                   Extracted Structured Information (Editable)
@@ -775,6 +795,7 @@ function AdminInternships() {
                       This notice was classified as not an internship (e.g., permanent full-time vacancy or event).
                       To approve it as an internship, you must review all details and explicitly enable the administrative correction below.
                     </p>
+
                     <label className="mt-2.5 flex items-center gap-2 font-semibold text-amber-900 cursor-pointer">
                       <input
                         type="checkbox"
@@ -797,6 +818,7 @@ function AdminInternships() {
                       className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
                     />
                   </div>
+
                   <div>
                     <label className="block text-xs font-bold text-gray-700">Position Title *</label>
                     <input
@@ -833,6 +855,7 @@ function AdminInternships() {
                       <option value="Part-time">Part-time</option>
                     </select>
                   </div>
+
                   <div>
                     <label className="block text-xs font-bold text-gray-700">Location</label>
                     <input
@@ -855,6 +878,7 @@ function AdminInternships() {
                       className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
                     />
                   </div>
+
                   <div>
                     <label className="block text-xs font-bold text-gray-700">Application Deadline (YYYY-MM-DD)</label>
                     <input
@@ -888,6 +912,7 @@ function AdminInternships() {
                       className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
                     />
                   </div>
+
                   <div>
                     <label className="block text-xs font-bold text-gray-700">Contact / HR Email</label>
                     <input
@@ -912,7 +937,6 @@ function AdminInternships() {
               </div>
             </div>
 
-            {/* Modal Actions */}
             <div className="mt-6 border-t pt-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 {!rejecting ? (
@@ -932,6 +956,7 @@ function AdminInternships() {
                       onChange={(e) => setRejectReason(e.target.value)}
                       className="rounded border p-1.5 text-xs outline-none"
                     />
+
                     <button
                       type="button"
                       onClick={handleRejectDraft}
@@ -939,6 +964,7 @@ function AdminInternships() {
                     >
                       Confirm Reject
                     </button>
+
                     <button
                       type="button"
                       onClick={() => setRejecting(false)}
@@ -958,6 +984,7 @@ function AdminInternships() {
                 >
                   Save Draft
                 </button>
+
                 <button
                   type="button"
                   onClick={handleApproveDraft}

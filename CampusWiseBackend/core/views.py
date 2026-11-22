@@ -1,30 +1,39 @@
-
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.db.models import Q, Count
 
 from .serializers import (
     RegisterSerializer,
+    AdminRegisterSerializer,
+    AdminRegistrationRequestSerializer,
     StudentProfileSerializer,
+    EventSerializer,
     InternshipSerializer,
     InternshipImportSerializer,
     InternshipBookmarkSerializer,
     InternshipReviewLogSerializer,
 )
+
 from .models import (
+    User,
     Student,
+    Event,
+    AdminRegistrationRequest,
     Internship,
     InternshipImport,
     InternshipBookmark,
     InternshipReviewLog,
 )
+
 from services.gemini_extraction import (
     compute_content_hash,
     extract_internship_with_gemini,
@@ -33,29 +42,169 @@ from services.gemini_extraction import (
 
 
 class IsAdminUserRole(BasePermission):
-    """Allows access only to authenticated admin users."""
+    """Allows authenticated CampusWise admins and Django superusers."""
+
     def has_permission(self, request, view):
         return bool(
-            request.user and
-            request.user.is_authenticated and
-            request.user.role == 'admin'
+            request.user
+            and request.user.is_authenticated
+            and (
+                request.user.role == 'admin'
+                or request.user.is_superuser
+            )
         )
 
 
 class IsStudentOrAdmin(BasePermission):
-    """Allows access to authenticated students and admins."""
+    """Allows authenticated students, admins, and Django superusers."""
+
     def has_permission(self, request, view):
         return bool(
-            request.user and
-            request.user.is_authenticated and
-            request.user.role in ['student', 'admin']
+            request.user
+            and request.user.is_authenticated
+            and (
+                request.user.role in ['student', 'admin']
+                or request.user.is_superuser
+            )
         )
 
+
+class IsSuperuser(BasePermission):
+    """Allows only authenticated Django superusers."""
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.is_superuser
+        )
 
 
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
+
+
+class AdminRegisterView(generics.CreateAPIView):
+    serializer_class = AdminRegisterSerializer
+    permission_classes = [AllowAny]
+
+
+class AdminRegistrationRequestListView(APIView):
+    permission_classes = [IsSuperuser]
+
+    def get(self, request):
+        requests = AdminRegistrationRequest.objects.all().order_by(
+            '-created_at'
+        )
+
+        serializer = AdminRegistrationRequestSerializer(
+            requests,
+            many=True
+        )
+
+        return Response(serializer.data)
+
+
+class AdminRegistrationRequestApproveView(APIView):
+    permission_classes = [IsSuperuser]
+
+    def post(self, request, request_id):
+        with transaction.atomic():
+            admin_request = get_object_or_404(
+                AdminRegistrationRequest.objects.select_for_update(),
+                pk=request_id
+            )
+
+            if admin_request.status != 'pending':
+                return Response(
+                    {'error': 'This request has already been reviewed.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if not admin_request.password_hash:
+                return Response(
+                    {'error': 'This request does not have a valid password.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Check again to prevent duplicate accounts.
+            if User.objects.filter(
+                student_id=admin_request.student_id
+            ).exists():
+                return Response(
+                    {'error': 'An account with this student ID already exists.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if User.objects.filter(
+                email__iexact=admin_request.email
+            ).exists():
+                return Response(
+                    {'error': 'An account with this email already exists.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Create the admin account.
+            admin_user = User.objects.create_user(
+                student_id=admin_request.student_id,
+                email=admin_request.email,
+                password=None,
+                role='admin'
+            )
+
+            # The password was already hashed during registration.
+            # Assign the existing hash directly to avoid hashing it twice.
+            admin_user.password = admin_request.password_hash
+            admin_user.save(update_fields=['password'])
+
+            # Create the associated student profile.
+            Student.objects.create(user=admin_user)
+
+            # Mark the request as approved.
+            admin_request.status = 'approved'
+            admin_request.reviewed_by = request.user
+            admin_request.reviewed_at = timezone.now()
+            admin_request.password_hash = ''
+            admin_request.save()
+
+        return Response({
+            'message': 'Admin registration approved successfully.',
+            'student_id': admin_user.student_id
+        }, status=status.HTTP_200_OK)
+
+
+class AdminRegistrationRequestRejectView(APIView):
+    permission_classes = [IsSuperuser]
+
+    def post(self, request, request_id):
+        with transaction.atomic():
+            admin_request = get_object_or_404(
+                AdminRegistrationRequest.objects.select_for_update(),
+                pk=request_id
+            )
+
+            if admin_request.status != 'pending':
+                return Response(
+                    {'error': 'This request has already been reviewed.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            reason = request.data.get(
+                'reason',
+                'Admin registration request rejected.'
+            )
+
+            admin_request.status = 'rejected'
+            admin_request.reviewed_by = request.user
+            admin_request.reviewed_at = timezone.now()
+            admin_request.rejection_reason = reason
+            admin_request.password_hash = ''
+            admin_request.save()
+
+        return Response({
+            'message': 'Admin registration request rejected successfully.'
+        }, status=status.HTTP_200_OK)
 
 
 class StudentProfileView(APIView):
@@ -136,27 +285,90 @@ class ChangePasswordView(APIView):
 
 
 # ==========================================
+# ADMIN EVENT MANAGEMENT ENDPOINTS
+# ==========================================
+
+class EventAdminListView(APIView):
+    permission_classes = [IsAdminUserRole]
+
+    def get(self, request):
+        events = Event.objects.all().order_by('-date')
+        serializer = EventSerializer(events, many=True)
+        return Response(serializer.data)
+
+    def post(self, request):
+        serializer = EventSerializer(data=request.data)
+
+        if serializer.is_valid():
+            event = serializer.save()
+            return Response(
+                EventSerializer(event).data,
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+class EventAdminDetailView(APIView):
+    permission_classes = [IsAdminUserRole]
+
+    def patch(self, request, event_id):
+        event = get_object_or_404(Event, pk=event_id)
+        serializer = EventSerializer(
+            event,
+            data=request.data,
+            partial=True
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    def delete(self, request, event_id):
+        event = get_object_or_404(Event, pk=event_id)
+        event.delete()
+
+        return Response(
+            {'message': 'Event deleted successfully.'},
+            status=status.HTTP_200_OK
+        )
+
+
+# ==========================================
 # ADMIN INTERNSHIP MANAGEMENT ENDPOINTS
 # ==========================================
 
 class InternshipAdminStatsView(APIView):
-    """
-    Returns high-level statistics for the admin dashboard (FR-37/FR-39).
-    """
     permission_classes = [IsAdminUserRole]
 
     def get(self, request):
         today = timezone.now().date()
-        # Automatically update any open internships whose deadline has passed
-        Internship.objects.filter(status='open', application_deadline__lt=today).update(
-            status='closed', updated_at=timezone.now()
+
+        Internship.objects.filter(
+            status='open',
+            application_deadline__lt=today
+        ).update(
+            status='closed',
+            updated_at=timezone.now()
         )
 
         total = Internship.objects.count()
         published = Internship.objects.filter(status='open').count()
         closed = Internship.objects.filter(status='closed').count()
-        pending_review = InternshipImport.objects.filter(import_status='pending').count()
-        rejected = InternshipImport.objects.filter(import_status='rejected').count()
+        pending_review = InternshipImport.objects.filter(
+            import_status='pending'
+        ).count()
+        rejected = InternshipImport.objects.filter(
+            import_status='rejected'
+        ).count()
 
         return Response({
             'total_internships': total,
@@ -168,16 +380,15 @@ class InternshipAdminStatsView(APIView):
 
 
 class InternshipImportView(APIView):
-    """
-    Admin imports CDC email content. Extracts structured data using Gemini (FR-37, FR-38, FR-58).
-    """
     permission_classes = [IsAdminUserRole]
     parser_classes = [JSONParser]
 
     def post(self, request):
         email_subject = request.data.get('email_subject', '').strip()
         sender_email = request.data.get('sender_email', '').strip()
-        original_email_content = request.data.get('original_email_content', '').strip()
+        original_email_content = request.data.get(
+            'original_email_content', ''
+        ).strip()
         source_link = request.data.get('source_link', '').strip()
         allow_duplicate = request.data.get('allow_duplicate', False)
 
@@ -193,9 +404,12 @@ class InternshipImportView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Duplicate detection (FR-38)
         content_hash = compute_content_hash(original_email_content)
-        existing = InternshipImport.objects.filter(content_hash=content_hash).first()
+
+        existing = InternshipImport.objects.filter(
+            content_hash=content_hash
+        ).first()
+
         if existing and not allow_duplicate:
             return Response({
                 'duplicate': True,
@@ -205,7 +419,6 @@ class InternshipImportView(APIView):
                 'message': 'Duplicate notice detected. This email content has already been imported.'
             }, status=status.HTTP_409_CONFLICT)
 
-        # Call Gemini extraction service (FR-58)
         extraction_status, extracted_data = extract_internship_with_gemini(
             email_subject=email_subject,
             email_content=original_email_content,
@@ -224,7 +437,6 @@ class InternshipImportView(APIView):
             created_by=request.user
         )
 
-        # Audit review log
         InternshipReviewLog.objects.create(
             internship_import=import_record,
             admin=request.user,
@@ -233,49 +445,62 @@ class InternshipImportView(APIView):
         )
 
         serializer = InternshipImportSerializer(import_record)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED
+        )
 
 
 class InternshipDraftListView(APIView):
-    """
-    Lists pending drafts awaiting review (FR-39).
-    """
     permission_classes = [IsAdminUserRole]
 
     def get(self, request):
-        drafts = InternshipImport.objects.filter(import_status='pending').order_by('-created_at')
+        drafts = InternshipImport.objects.filter(
+            import_status='pending'
+        ).order_by('-created_at')
+
         serializer = InternshipImportSerializer(drafts, many=True)
+
         return Response(serializer.data)
 
 
 class InternshipDraftDetailView(APIView):
-    """
-    Retrieve or edit a specific draft (FR-39).
-    """
     permission_classes = [IsAdminUserRole]
 
     def get(self, request, import_id):
         try:
             draft = InternshipImport.objects.get(pk=import_id)
         except InternshipImport.DoesNotExist:
-            return Response({'error': 'Draft not found.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Draft not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
         serializer = InternshipImportSerializer(draft)
+
         return Response(serializer.data)
 
     def patch(self, request, import_id):
         try:
             draft = InternshipImport.objects.get(pk=import_id)
         except InternshipImport.DoesNotExist:
-            return Response({'error': 'Draft not found.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Draft not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
-        # Allow updating extracted fields
-        updated_extraction = request.data.get('extraction_result', draft.extraction_result)
+        updated_extraction = request.data.get(
+            'extraction_result',
+            draft.extraction_result
+        )
+
         if isinstance(updated_extraction, dict):
             draft.extraction_result = updated_extraction
 
         if 'email_subject' in request.data:
             draft.email_subject = request.data['email_subject']
+
         if 'source_link' in request.data:
             draft.source_link = request.data['source_link']
 
@@ -289,27 +514,33 @@ class InternshipDraftDetailView(APIView):
         )
 
         serializer = InternshipImportSerializer(draft)
+
         return Response(serializer.data)
 
 
 class InternshipDraftApproveView(APIView):
-    """
-    Approves draft, creates published Internship record (FR-39, FR-40).
-    """
     permission_classes = [IsAdminUserRole]
 
     def post(self, request, import_id):
         try:
             draft = InternshipImport.objects.get(pk=import_id)
         except InternshipImport.DoesNotExist:
-            return Response({'error': 'Draft not found.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Draft not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
-        # Admin can pass final field overrides or use draft.extraction_result
-        fields = request.data.get('fields', draft.extraction_result or {})
+        fields = request.data.get(
+            'fields',
+            draft.extraction_result or {}
+        )
 
-        # Enforce validation for non-internship classifications (Scenario 4)
         if draft.extraction_status == 'not_internship':
-            is_correction = request.data.get('is_internship_correction', False) or fields.get('is_internship', False)
+            is_correction = (
+                request.data.get('is_internship_correction', False)
+                or fields.get('is_internship', False)
+            )
+
             if not is_correction:
                 return Response(
                     {'error': 'This notice was classified as not an internship. Administrative correction (setting is_internship_correction=True) is required to approve it as an internship.'},
@@ -327,18 +558,27 @@ class InternshipDraftApproveView(APIView):
             )
 
         deadline = fields.get('application_deadline') or None
+
         if deadline == '':
             deadline = None
 
         today = timezone.now().date()
         parsed_dl = None
-        if deadline:
-            parsed_dl = parse_date(str(deadline)) if isinstance(deadline, str) else deadline
 
-        initial_status = 'closed' if (parsed_dl and parsed_dl < today) else 'open'
+        if deadline:
+            parsed_dl = (
+                parse_date(str(deadline))
+                if isinstance(deadline, str)
+                else deadline
+            )
+
+        initial_status = (
+            'closed'
+            if parsed_dl and parsed_dl < today
+            else 'open'
+        )
 
         with transaction.atomic():
-            # Create or update Internship
             internship, _ = Internship.objects.update_or_create(
                 import_record=draft,
                 defaults={
@@ -363,7 +603,6 @@ class InternshipDraftApproveView(APIView):
                 }
             )
 
-            # Update import record
             draft.import_status = 'approved'
             draft.reviewed_by = request.user
             draft.reviewed_at = timezone.now()
@@ -377,23 +616,31 @@ class InternshipDraftApproveView(APIView):
                 remarks="Approved and published to student dashboard."
             )
 
-        serializer = InternshipSerializer(internship, context={'request': request})
+        serializer = InternshipSerializer(
+            internship,
+            context={'request': request}
+        )
+
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class InternshipDraftRejectView(APIView):
-    """
-    Rejects draft notice (FR-39).
-    """
     permission_classes = [IsAdminUserRole]
 
     def post(self, request, import_id):
         try:
             draft = InternshipImport.objects.get(pk=import_id)
         except InternshipImport.DoesNotExist:
-            return Response({'error': 'Draft not found.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Draft not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
-        reason = request.data.get('reason', 'Notice rejected by administrator.').strip()
+        reason = request.data.get(
+            'reason',
+            'Notice rejected by administrator.'
+        ).strip()
+
         draft.import_status = 'rejected'
         draft.rejection_reason = reason
         draft.reviewed_by = request.user
@@ -408,17 +655,19 @@ class InternshipDraftRejectView(APIView):
         )
 
         serializer = InternshipImportSerializer(draft)
+
         return Response(serializer.data)
 
 
 class InternshipAdminManageView(APIView):
-    """
-    Admin manually creates an internship (FR-40).
-    """
     permission_classes = [IsAdminUserRole]
 
     def post(self, request):
-        serializer = InternshipSerializer(data=request.data, context={'request': request})
+        serializer = InternshipSerializer(
+            data=request.data,
+            context={'request': request}
+        )
+
         if serializer.is_valid():
             internship = serializer.save(
                 created_by=request.user,
@@ -426,63 +675,90 @@ class InternshipAdminManageView(APIView):
                 published_at=timezone.now(),
                 visibility='students'
             )
+
             InternshipReviewLog.objects.create(
                 internship=internship,
                 admin=request.user,
                 action='approved',
                 remarks="Manually created and published by admin."
             )
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+            return Response(
+                serializer.data,
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
 
 class InternshipAdminDetailManageView(APIView):
-    """
-    Admin updates or deletes an existing internship (FR-40).
-    """
     permission_classes = [IsAdminUserRole]
 
     def patch(self, request, internship_id):
         try:
             internship = Internship.objects.get(pk=internship_id)
         except Internship.DoesNotExist:
-            return Response({'error': 'Internship not found.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Internship not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
-        serializer = InternshipSerializer(internship, data=request.data, partial=True, context={'request': request})
+        serializer = InternshipSerializer(
+            internship,
+            data=request.data,
+            partial=True,
+            context={'request': request}
+        )
+
         if serializer.is_valid():
             serializer.save()
+
             InternshipReviewLog.objects.create(
                 internship=internship,
                 admin=request.user,
                 action='edited',
                 remarks="Admin updated internship details."
             )
+
             return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
     def delete(self, request, internship_id):
         try:
             internship = Internship.objects.get(pk=internship_id)
         except Internship.DoesNotExist:
-            return Response({'error': 'Internship not found.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Internship not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
         internship.delete()
-        return Response({'message': 'Internship deleted successfully.'}, status=status.HTTP_200_OK)
+
+        return Response({
+            'message': 'Internship deleted successfully.'
+        }, status=status.HTTP_200_OK)
 
 
 class InternshipAdminHistoryView(APIView):
-    """
-    Audit history of all imports (FR-41).
-    """
     permission_classes = [IsAdminUserRole]
 
     def get(self, request):
         status_filter = request.query_params.get('status')
+
         imports = InternshipImport.objects.all().order_by('-created_at')
+
         if status_filter:
             imports = imports.filter(import_status=status_filter)
 
         serializer = InternshipImportSerializer(imports, many=True)
+
         return Response(serializer.data)
 
 
@@ -491,29 +767,30 @@ class InternshipAdminHistoryView(APIView):
 # ==========================================
 
 class InternshipListView(APIView):
-    """
-    List, search, and sort published internships for students (FR-31, FR-32, FR-34).
-    """
     permission_classes = [IsStudentOrAdmin]
 
     def get(self, request):
         today = timezone.now().date()
-        # Automatically update any open internships whose deadline has passed (FR-34)
-        Internship.objects.filter(status='open', application_deadline__lt=today).update(
-            status='closed', updated_at=timezone.now()
+
+        Internship.objects.filter(
+            status='open',
+            application_deadline__lt=today
+        ).update(
+            status='closed',
+            updated_at=timezone.now()
         )
 
         queryset = Internship.objects.filter(visibility='students')
 
-        # Status filter: default to open unless requested
         status_filter = request.query_params.get('status', 'open')
+
         if status_filter == 'open':
             queryset = queryset.filter(status='open')
         elif status_filter == 'closed':
             queryset = queryset.filter(status='closed')
 
-        # Keyword Search (FR-32)
         search_query = request.query_params.get('search', '').strip()
+
         if search_query:
             queryset = queryset.filter(
                 Q(company_name__icontains=search_query) |
@@ -522,62 +799,87 @@ class InternshipListView(APIView):
                 Q(location__icontains=search_query)
             )
 
-        # Employment type filter
-        emp_type = request.query_params.get('employment_type', '').strip()
+        emp_type = request.query_params.get(
+            'employment_type',
+            ''
+        ).strip()
+
         if emp_type:
-            queryset = queryset.filter(employment_type__iexact=emp_type)
+            queryset = queryset.filter(
+                employment_type__iexact=emp_type
+            )
 
-        # Location filter
         location = request.query_params.get('location', '').strip()
+
         if location:
-            queryset = queryset.filter(location__icontains=location)
+            queryset = queryset.filter(
+                location__icontains=location
+            )
 
-        # Sorting (FR-32)
         sort_by = request.query_params.get('sort', 'newest')
-        if sort_by == 'deadline':
-            queryset = queryset.order_by('application_deadline', '-published_at')
-        else:
-            queryset = queryset.order_by('-published_at', '-created_at')
 
-        serializer = InternshipSerializer(queryset, many=True, context={'request': request})
+        if sort_by == 'deadline':
+            queryset = queryset.order_by(
+                'application_deadline',
+                '-published_at'
+            )
+        else:
+            queryset = queryset.order_by(
+                '-published_at',
+                '-created_at'
+            )
+
+        serializer = InternshipSerializer(
+            queryset,
+            many=True,
+            context={'request': request}
+        )
+
         return Response(serializer.data)
 
 
 class InternshipDetailView(APIView):
-    """
-    Detailed view of a single internship (FR-31, FR-34).
-    """
     permission_classes = [IsStudentOrAdmin]
 
     def get(self, request, internship_id):
         try:
-            internship = Internship.objects.get(pk=internship_id, visibility='students')
+            internship = Internship.objects.get(
+                pk=internship_id,
+                visibility='students'
+            )
         except Internship.DoesNotExist:
-            return Response({'error': 'Internship not found.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Internship not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
-        # Check and update expiry
         internship.check_and_update_expiry()
 
-        serializer = InternshipSerializer(internship, context={'request': request})
+        serializer = InternshipSerializer(
+            internship,
+            context={'request': request}
+        )
+
         return Response(serializer.data)
 
 
 class InternshipBookmarkToggleView(APIView):
-    """
-    Bookmark or remove bookmark on an internship (FR-33).
-    """
     permission_classes = [IsStudentOrAdmin]
 
     def post(self, request, internship_id):
         try:
             internship = Internship.objects.get(pk=internship_id)
         except Internship.DoesNotExist:
-            return Response({'error': 'Internship not found.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Internship not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
         bookmark, created = InternshipBookmark.objects.get_or_create(
             student=request.user,
             internship=internship
         )
+
         return Response({
             'bookmarked': True,
             'message': 'Internship bookmarked successfully.'
@@ -587,9 +889,12 @@ class InternshipBookmarkToggleView(APIView):
         try:
             internship = Internship.objects.get(pk=internship_id)
         except Internship.DoesNotExist:
-            return Response({'error': 'Internship not found.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {'error': 'Internship not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
-        deleted_count, _ = InternshipBookmark.objects.filter(
+        InternshipBookmark.objects.filter(
             student=request.user,
             internship=internship
         ).delete()
@@ -601,25 +906,35 @@ class InternshipBookmarkToggleView(APIView):
 
 
 class InternshipBookmarkListView(APIView):
-    """
-    List all bookmarked internships for the authenticated student (FR-33).
-    """
     permission_classes = [IsStudentOrAdmin]
 
     def get(self, request):
         today = timezone.now().date()
-        Internship.objects.filter(status='open', application_deadline__lt=today).update(
-            status='closed', updated_at=timezone.now()
+
+        Internship.objects.filter(
+            status='open',
+            application_deadline__lt=today
+        ).update(
+            status='closed',
+            updated_at=timezone.now()
         )
 
-        bookmarks = InternshipBookmark.objects.filter(student=request.user).select_related('internship')
-        internships = [b.internship for b in bookmarks]
+        bookmarks = InternshipBookmark.objects.filter(
+            student=request.user
+        ).select_related('internship')
 
-        serializer = InternshipSerializer(internships, many=True, context={'request': request})
+        internships = [bookmark.internship for bookmark in bookmarks]
+
+        serializer = InternshipSerializer(
+            internships,
+            many=True,
+            context={'request': request}
+        )
+
         return Response(serializer.data)
 
+
 class APIHomeView(APIView):
-    """Simple public endpoint to confirm that the CampusWise API is running."""
     permission_classes = [AllowAny]
 
     def get(self, request):

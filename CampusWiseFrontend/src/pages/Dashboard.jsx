@@ -32,24 +32,49 @@ function Dashboard() {
   }
 
   const sections = [
-    { title: 'Events', description: 'Explore university events and activities.', icon: '📅', path: '/events' },
-    { title: 'Class Routine', description: 'View your weekly class schedule.', icon: '📚', path: '/routine' },
-    { title: 'Internship', description: 'Explore internship opportunities.', icon: '💼', path: '/internships' },
-    { title: 'Chatbot', description: 'Get help with your university questions.', icon: '💬', path: '/chatbot' },
+    {
+      title: 'Events',
+      description: 'Explore university events and activities.',
+      icon: '📅',
+      path: '/events',
+    },
+    {
+      title: 'Class Routine',
+      description: 'View your weekly class schedule.',
+      icon: '📚',
+      path: '/routine',
+    },
+    {
+      title: 'Internship',
+      description: 'Explore internship opportunities.',
+      icon: '💼',
+      path: '/internships',
+    },
+    {
+      title: 'Chatbot',
+      description: 'Get help with your university questions.',
+      icon: '💬',
+      path: '/chatbot',
+    },
   ]
+
+  const isAdmin =
+    student?.role === 'admin' || student?.is_superuser === true
 
   return (
     <div className="min-h-screen bg-slate-100">
       <nav className="flex flex-wrap items-center justify-between gap-4 bg-white px-6 py-5 shadow-sm md:px-10">
-        <h1 className="text-2xl font-bold text-blue-700">CampusWise</h1>
+        <h1 className="text-2xl font-bold text-blue-700">
+          CampusWise
+        </h1>
 
         <div className="flex items-center gap-3">
-          {student?.role === 'admin' && (
+          {isAdmin && (
             <Link
-              to="/admin/internships"
+              to="/admin"
               className="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white shadow hover:bg-indigo-800 text-sm"
             >
-              ⚙️ Admin Internships
+              ⚙️ Admin Panel
             </Link>
           )}
 
@@ -72,7 +97,9 @@ function Dashboard() {
       <main className="mx-auto max-w-6xl px-6 py-12">
         <div className="mb-10">
           {loading ? (
-            <p className="text-gray-600">Loading student information...</p>
+            <p className="text-gray-600">
+              Loading student information...
+            </p>
           ) : error ? (
             <p className="text-red-600">{error}</p>
           ) : student ? (
@@ -85,13 +112,18 @@ function Dashboard() {
                 />
               ) : (
                 <div className="flex h-20 w-20 items-center justify-center rounded-full bg-blue-100 text-3xl font-bold text-blue-700">
-                  {student.first_name?.charAt(0) || student.student_id?.charAt(0) || 'S'}
+                  {student.first_name?.charAt(0) ||
+                    student.student_id?.charAt(0) ||
+                    'S'}
                 </div>
               )}
 
               <div>
                 <h2 className="text-2xl font-bold text-gray-800">
-                  Welcome, {`${student.first_name || ''} ${student.last_name || ''}`.trim() || student.student_id}!
+                  Welcome,{' '}
+                  {`${student.first_name || ''} ${student.last_name || ''}`.trim() ||
+                    student.student_id}
+                  !
                 </h2>
 
                 <p className="mt-1 text-gray-600">
@@ -99,7 +131,9 @@ function Dashboard() {
                 </p>
 
                 <p className="text-gray-500">
-                  {student.department} {student.batch && `• Batch ${student.batch}`} {student.section && `• Section ${student.section}`}
+                  {student.department}{' '}
+                  {student.batch && `• Batch ${student.batch}`}{' '}
+                  {student.section && `• Section ${student.section}`}
                 </p>
               </div>
             </div>
@@ -117,10 +151,21 @@ function Dashboard() {
               to={section.path}
               className="rounded-xl bg-white p-8 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
             >
-              <div className="mb-5 text-4xl">{section.icon}</div>
-              <h4 className="text-xl font-bold text-gray-800">{section.title}</h4>
-              <p className="mt-2 text-gray-500">{section.description}</p>
-              <p className="mt-5 font-semibold text-blue-600">Open Section →</p>
+              <div className="mb-5 text-4xl">
+                {section.icon}
+              </div>
+
+              <h4 className="text-xl font-bold text-gray-800">
+                {section.title}
+              </h4>
+
+              <p className="mt-2 text-gray-500">
+                {section.description}
+              </p>
+
+              <p className="mt-5 font-semibold text-blue-600">
+                Open Section →
+              </p>
             </Link>
           ))}
         </div>

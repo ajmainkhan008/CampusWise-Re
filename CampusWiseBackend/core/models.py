@@ -117,6 +117,7 @@ class InternshipImport(models.Model):
         ('approved', 'Approved'),
         ('rejected', 'Rejected'),
     ]
+
     EXTRACTION_STATUS_CHOICES = [
         ('success', 'Success'),
         ('partial', 'Partial / Manual Needed'),
@@ -129,16 +130,35 @@ class InternshipImport(models.Model):
     original_email_content = models.TextField()
     source_link = models.URLField(max_length=500, blank=True)
     content_hash = models.CharField(max_length=64, db_index=True)
-    import_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
-    extraction_status = models.CharField(max_length=20, choices=EXTRACTION_STATUS_CHOICES, default='success')
+    import_status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='pending'
+    )
+    extraction_status = models.CharField(
+        max_length=20,
+        choices=EXTRACTION_STATUS_CHOICES,
+        default='success'
+    )
     extraction_result = models.JSONField(default=dict, blank=True)
     rejection_reason = models.TextField(blank=True)
+
     created_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='imported_notices'
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='imported_notices'
     )
+
     reviewed_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_imports'
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_imports'
     )
+
     reviewed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -155,16 +175,26 @@ class Internship(models.Model):
         ('open', 'Open'),
         ('closed', 'Closed'),
     ]
+
     VISIBILITY_CHOICES = [
         ('students', 'Students Only'),
         ('public', 'Public'),
     ]
 
     import_record = models.OneToOneField(
-        InternshipImport, on_delete=models.SET_NULL, null=True, blank=True, related_name='internship'
+        InternshipImport,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='internship'
     )
+
     company_name = models.CharField(max_length=200, db_index=True)
-    company_logo = models.ImageField(upload_to='company_logos/', blank=True, null=True)
+    company_logo = models.ImageField(
+        upload_to='company_logos/',
+        blank=True,
+        null=True
+    )
     position = models.CharField(max_length=200, db_index=True)
     description = models.TextField()
     eligibility = models.TextField(blank=True)
@@ -177,15 +207,38 @@ class Internship(models.Model):
     application_email = models.EmailField(blank=True)
     application_instructions = models.TextField(blank=True)
     source_link = models.URLField(max_length=500, blank=True)
-    visibility = models.CharField(max_length=10, choices=VISIBILITY_CHOICES, default='students')
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='open', db_index=True)
+
+    visibility = models.CharField(
+        max_length=10,
+        choices=VISIBILITY_CHOICES,
+        default='students'
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='open',
+        db_index=True
+    )
+
     published_at = models.DateTimeField(null=True, blank=True)
+
     created_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_internships'
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_internships'
     )
+
     approved_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_internships'
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_internships'
     )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -196,15 +249,20 @@ class Internship(models.Model):
         from django.utils import timezone
         from django.utils.dateparse import parse_date
         import datetime
+
         if not self.application_deadline:
             return False
+
         dl = self.application_deadline
+
         if isinstance(dl, str):
             dl = parse_date(dl)
         elif isinstance(dl, datetime.datetime):
             dl = dl.date()
+
         if dl:
             return dl < timezone.now().date()
+
         return False
 
     def check_and_update_expiry(self):
@@ -212,11 +270,13 @@ class Internship(models.Model):
             self.status = 'closed'
             self.save(update_fields=['status', 'updated_at'])
             return True
+
         return False
 
     def save(self, *args, **kwargs):
         if self.is_expired():
             self.status = 'closed'
+
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -225,11 +285,17 @@ class Internship(models.Model):
 
 class InternshipBookmark(models.Model):
     student = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name='internship_bookmarks'
+        User,
+        on_delete=models.CASCADE,
+        related_name='internship_bookmarks'
     )
+
     internship = models.ForeignKey(
-        Internship, on_delete=models.CASCADE, related_name='bookmarked_by'
+        Internship,
+        on_delete=models.CASCADE,
+        related_name='bookmarked_by'
     )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -252,14 +318,27 @@ class InternshipReviewLog(models.Model):
     ]
 
     internship_import = models.ForeignKey(
-        InternshipImport, on_delete=models.CASCADE, related_name='review_logs', null=True, blank=True
+        InternshipImport,
+        on_delete=models.CASCADE,
+        related_name='review_logs',
+        null=True,
+        blank=True
     )
+
     internship = models.ForeignKey(
-        Internship, on_delete=models.CASCADE, related_name='review_logs', null=True, blank=True
+        Internship,
+        on_delete=models.CASCADE,
+        related_name='review_logs',
+        null=True,
+        blank=True
     )
+
     admin = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name='admin_review_logs'
+        User,
+        on_delete=models.CASCADE,
+        related_name='admin_review_logs'
     )
+
     action = models.CharField(max_length=50, choices=ACTION_CHOICES)
     remarks = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -270,3 +349,42 @@ class InternshipReviewLog(models.Model):
     def __str__(self):
         return f"{self.admin.student_id} - {self.action} on {self.created_at.strftime('%Y-%m-%d %H:%M')}"
 
+
+class AdminRegistrationRequest(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+
+    student_id = models.CharField(max_length=20)
+    email = models.EmailField()
+
+    # Stores the Django-hashed password temporarily.
+    password_hash = models.CharField(max_length=128, blank=True)
+
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default='pending'
+    )
+
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_admin_requests'
+    )
+
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    rejection_reason = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.student_id} - {self.status}"

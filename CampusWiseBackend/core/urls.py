@@ -1,5 +1,6 @@
 
 from django.urls import path
+
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
@@ -8,8 +9,13 @@ from rest_framework_simplejwt.views import (
 from .views import (
     APIHomeView,
     RegisterView,
+    AdminRegisterView,
+    AdminRegistrationRequestListView,
+    AdminRegistrationRequestApproveView,
+    AdminRegistrationRequestRejectView,
     StudentProfileView,
     ChangePasswordView,
+
     InternshipAdminStatsView,
     InternshipImportView,
     InternshipDraftListView,
@@ -19,24 +25,47 @@ from .views import (
     InternshipAdminManageView,
     InternshipAdminDetailManageView,
     InternshipAdminHistoryView,
+
     InternshipListView,
     InternshipDetailView,
     InternshipBookmarkToggleView,
     InternshipBookmarkListView,
+
+    # Admin event management
+    EventAdminListView,
+    EventAdminDetailView,
 )
 
+
 urlpatterns = [
-    # API Home
     path('', APIHomeView.as_view(), name='api_home'),
 
     # Authentication
     path('auth/register/', RegisterView.as_view(), name='register'),
+    path('auth/admin/register/', AdminRegisterView.as_view(), name='admin_register'),
     path('auth/login/', TokenObtainPairView.as_view(), name='login'),
     path('auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('auth/me/', StudentProfileView.as_view(), name='student_profile'),
     path('auth/change-password/', ChangePasswordView.as_view(), name='change_password'),
 
-    # Admin Internship Management
+    # Superuser admin registration approval
+    path(
+        'auth/admin/requests/',
+        AdminRegistrationRequestListView.as_view(),
+        name='admin_registration_requests'
+    ),
+    path(
+        'auth/admin/requests/<int:request_id>/approve/',
+        AdminRegistrationRequestApproveView.as_view(),
+        name='approve_admin_registration'
+    ),
+    path(
+        'auth/admin/requests/<int:request_id>/reject/',
+        AdminRegistrationRequestRejectView.as_view(),
+        name='reject_admin_registration'
+    ),
+
+    # Admin internship management
     path('internships/admin/stats/', InternshipAdminStatsView.as_view(), name='internship_admin_stats'),
     path('internships/admin/import/', InternshipImportView.as_view(), name='internship_admin_import'),
     path('internships/admin/drafts/', InternshipDraftListView.as_view(), name='internship_admin_drafts'),
@@ -47,7 +76,11 @@ urlpatterns = [
     path('internships/admin/manage/<int:internship_id>/', InternshipAdminDetailManageView.as_view(), name='internship_admin_detail_manage'),
     path('internships/admin/history/', InternshipAdminHistoryView.as_view(), name='internship_admin_history'),
 
-    # Student Internship Endpoints
+    # Admin event management
+    path('events/admin/', EventAdminListView.as_view(), name='event_admin_list'),
+    path('events/admin/<int:event_id>/', EventAdminDetailView.as_view(), name='event_admin_detail'),
+
+    # Student internship endpoints
     path('internships/', InternshipListView.as_view(), name='internship_list'),
     path('internships/<int:internship_id>/', InternshipDetailView.as_view(), name='internship_detail'),
     path('internships/<int:internship_id>/bookmark/', InternshipBookmarkToggleView.as_view(), name='internship_bookmark_toggle'),
