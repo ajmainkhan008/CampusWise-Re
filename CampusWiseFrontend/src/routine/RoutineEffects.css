@@ -1,0 +1,403 @@
+
+/* ==========================================
+   CAMPUSWISE - SAPPHIRE BLUE MOTION THEME
+   Royal Blue + Navy + Cyan
+========================================== */
+
+/* ANIMATIONS */
+
+@keyframes cw-enter {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cw-hero-shift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes cw-orbit {
+  0%, 100% {
+    transform: translateY(0) rotate(0);
+  }
+
+  50% {
+    transform: translateY(-12px) rotate(8deg);
+  }
+}
+
+@keyframes cw-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(63, 197, 253, 0.28);
+  }
+
+  50% {
+    box-shadow: 0 0 0 9px rgba(63, 197, 253, 0);
+  }
+}
+
+/* PAGE BACKGROUND */
+
+.routine-page {
+  background:
+    radial-gradient(
+      circle at 8% 12%,
+      #e0edff 0,
+      transparent 33%
+    ),
+    radial-gradient(
+      circle at 95% 28%,
+      #e2f5ff 0,
+      transparent 32%
+    ),
+    #f5f8ff;
+}
+
+/* HEADER */
+
+.routine-page .cw-topbar {
+  position: relative;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid #d8e6fa;
+  box-shadow: 0 4px 22px rgba(17, 61, 134, 0.045);
+}
+
+.routine-page .cw-brand-icon {
+  background: linear-gradient(
+    135deg,
+    #0a3ba7,
+    #1479f9,
+    #1dc2f4
+  );
+
+  box-shadow: 0 8px 20px #1262da36;
+}
+
+.routine-page .cw-brand-name strong {
+  color: #1256c9;
+}
+
+.routine-page .cw-back-button {
+  background: #eef5ff;
+  color: #174b9f;
+  border-color: #cbddf8;
+}
+
+.routine-page .cw-back-button:hover {
+  background: #dceaff;
+  border-color: #87b5ee;
+}
+
+.routine-page .cw-avatar {
+  background: #e6f2ff;
+  color: #125bd0;
+}
+
+/* HERO SECTION */
+
+.routine-page .cw-hero {
+  isolation: isolate;
+
+  background: linear-gradient(
+    112deg,
+    #09266c 0%,
+    #1144b7 33%,
+    #126ee9 68%,
+    #00a8e8 100%
+  );
+
+  background-size: 220% 220%;
+
+  animation:
+    cw-enter 0.65s ease-out both,
+    cw-hero-shift 15s ease-in-out 0.65s infinite;
+
+  box-shadow: 0 22px 44px #1553b02e;
+}
+
+.routine-page .cw-hero::before {
+  animation: cw-orbit 9s ease-in-out infinite;
+}
+
+.routine-page .cw-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto -80px -170px auto;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle,
+    #70deff50,
+    transparent 68%
+  );
+
+  pointer-events: none;
+  z-index: -1;
+}
+
+.routine-page .cw-hero-period {
+  color: #82f7ff;
+}
+
+.routine-page .cw-hero-tag {
+  background: #ffffff20;
+  border: 1px solid #ffffff45;
+  color: #eaf8ff;
+}
+
+.routine-page .cw-green-dot {
+  background: #80fff0;
+  animation: cw-pulse 2.5s infinite;
+}
+
+.routine-page .cw-hero-chips span {
+  background: #ffffff16;
+  border-color: #ffffff4c;
+}
+
+.routine-page .cw-hero-calendar {
+  background: #ffffff22;
+  border-color: #ffffff5a;
+  backdrop-filter: blur(12px);
+}
+
+.routine-page .cw-hero-export {
+  background: #fff;
+  color: #1248a6;
+}
+
+/* SELECTOR */
+
+.routine-page .cw-selector-panel {
+  animation: cw-enter 0.65s 0.12s both;
+  box-shadow: 0 9px 25px #225cb20d;
+}
+
+.routine-page .cw-section-icon {
+  background: linear-gradient(
+    145deg,
+    #1553cf,
+    #18a6ed
+  );
+
+  color: #fff;
+}
+
+.routine-page .cw-primary-button {
+  background: linear-gradient(
+    110deg,
+    #1257e5,
+    #168ce9
+  );
+
+  box-shadow: 0 6px 16px #1863cf30;
+}
+
+/* STATISTICS */
+
+.routine-page .cw-stats .cw-stat {
+  animation: cw-enter 0.65s both;
+  box-shadow: 0 8px 22px #1e55a30a;
+}
+
+.routine-page .cw-stats .cw-stat:nth-child(1) {
+  animation-delay: 0.2s;
+  border-top: 3px solid #1976f3;
+}
+
+.routine-page .cw-stats .cw-stat:nth-child(2) {
+  animation-delay: 0.27s;
+  border-top: 3px solid #1456bf;
+}
+
+.routine-page .cw-stats .cw-stat:nth-child(3) {
+  animation-delay: 0.34s;
+  border-top: 3px solid #13a9dc;
+}
+
+.routine-page .cw-stats .cw-stat:nth-child(4) {
+  animation-delay: 0.41s;
+  border-top: 3px solid #3686eb;
+}
+
+/* LIVE STATUS */
+
+.routine-page .cw-status-panel {
+  animation: cw-enter 0.65s 0.45s both;
+
+  background: linear-gradient(
+    105deg,
+    #e9f2ff,
+    #e9faff
+  );
+
+  border-color: #c9e0ff;
+}
+
+.routine-page .cw-status-right strong {
+  color: #165bc9;
+}
+
+/* CLASS SECTIONS */
+
+.routine-page .cw-today-panel {
+  animation: cw-enter 0.65s 0.5s both;
+}
+
+.routine-page .cw-weekly-panel {
+  animation: cw-enter 0.65s 0.6s both;
+}
+
+.routine-page .cw-panel {
+  box-shadow: 0 12px 30px #1b54900c;
+}
+
+.routine-page .cw-section-overline {
+  color: #1262d6;
+}
+
+/* TIMETABLE COLORS */
+
+.routine-page .cw-grid-day {
+  background: linear-gradient(
+    145deg,
+    #174dba,
+    #2186ed
+  );
+}
+
+.routine-page .cw-grid-day.cw-grid-today {
+  background: linear-gradient(
+    145deg,
+    #0b2f91,
+    #098ddf
+  );
+}
+
+.routine-page .cw-grid-cell {
+  background: #fbfdff;
+  border-color: #dce8f6;
+}
+
+.routine-page .cw-grid-cell.cw-highlight-cell {
+  background: #eaf3ff;
+  border-color: #a8cafa;
+}
+
+/* THEORY CLASS */
+
+.routine-page .cw-class-card.cw-theory {
+  background: linear-gradient(
+    145deg,
+    #e9f2ff,
+    #f6faff
+  );
+
+  border-color: #b4d1fb;
+  border-left-color: #1c6de3;
+}
+
+/* LAB CLASS */
+
+.routine-page .cw-class-card.cw-lab {
+  background: linear-gradient(
+    145deg,
+    #e2f8ff,
+    #f4fcff
+  );
+
+  border-color: #9fdfef;
+  border-left-color: #0d9bcc;
+}
+
+.routine-page .cw-lab .cw-course-code {
+  color: #087aab;
+}
+
+.routine-page .cw-lab .cw-class-type {
+  background: #cbeef9;
+  color: #086d99;
+}
+
+/* BUTTON COLORS */
+
+.routine-page .cw-view-switch button.active,
+.routine-page .cw-days button.active {
+  background: #1665d5;
+  color: #fff;
+  border-color: #1665d5;
+}
+
+.routine-page .cw-view-switch button.active {
+  box-shadow: 0 3px 10px #1e62c326;
+}
+
+/* HOVER EFFECTS */
+
+@media (hover: hover) and (pointer: fine) {
+  .routine-page .cw-stat,
+  .routine-page .cw-class-card {
+    transition:
+      transform 0.25s,
+      box-shadow 0.25s,
+      border-color 0.25s;
+  }
+
+  .routine-page .cw-stat:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 14px 28px #1555ac20;
+  }
+
+  .routine-page .cw-class-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 19px #1356b51d;
+    position: relative;
+    z-index: 1;
+  }
+
+  .routine-page .cw-primary-button:hover,
+  .routine-page .cw-hero-export:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px #1258c431;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .routine-page,
+  .routine-page *,
+  .routine-page *::before,
+  .routine-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* PRINT */
+
+@media print {
+  .routine-page,
+  .routine-page *,
+  .routine-page *::before,
+  .routine-page *::after {
+    animation: none !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}

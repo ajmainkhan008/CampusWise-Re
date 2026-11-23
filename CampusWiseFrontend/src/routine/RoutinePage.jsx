@@ -1,386 +1,1120 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 import {
   days,
   sections,
   labSections,
   getStudentRoutine,
 } from "./RoutineData";
-import "./RoutinePage.css";
 
-const timeSlots = [
-  { start: "08:30", end: "10:00" },
-  { start: "10:00", end: "11:30" },
-  { start: "11:30", end: "13:00" },
-  { start: "13:00", end: "14:30" },
-  { start: "14:30", end: "16:00" },
-  { start: "16:00", end: "17:30" },
+import "./RoutinePage.css";
+import "./RoutineEffects.css";
+
+// =====================================
+// TIME SLOTS
+// =====================================
+
+const TIME_SLOTS = [
+  ["08:30", "10:00"],
+  ["10:00", "11:30"],
+  ["11:30", "13:00"],
+  ["13:00", "14:30"],
+  ["14:30", "16:00"],
+  ["16:00", "17:30"],
 ];
+
+// =====================================
+// HELPER FUNCTIONS
+// =====================================
+
+const toMinutes = (time) => {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+};
 
 const formatTime = (time) => {
   const [hours, minutes] = time.split(":").map(Number);
   const period = hours >= 12 ? "PM" : "AM";
   const hour = hours % 12 || 12;
+
   return `${hour}:${String(minutes).padStart(2, "0")} ${period}`;
 };
 
-const RoutinePage = () => {
+const getToday = () => {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+  });
+};
+
+const getCurrentMinutes = () => {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+};
+
+// =====================================
+// CLASS CARD COMPONENT
+// =====================================
+
+function ClassCard({ course, compact = false }) {
+  const isLab = course.type === "Lab";
+
+  return (
+    <article
+      className={`cw-class-card ${
+        isLab ? "cw-lab" : "cw-theory"
+      } ${compact ? "cw-compact" : ""}`}
+      title={`${course.courseName} | ${course.room}`}
+    >
+      <div className="cw-class-top">
+        <span className="cw-course-code">
+          {course.courseCode}
+        </span>
+
+        <span className="cw-class-type">
+          {course.type}
+        </span>
+      </div>
+
+      <h4>{course.courseName}</h4>
+
+      <div className="cw-class-meta">
+        <span>◷ {formatTime(course.startTime)}</span>
+        <span>⌖ {course.room}</span>
+        <span>♙ {course.faculty}</span>
+      </div>
+
+      {!compact && course.building && (
+        <div className="cw-class-building">
+          {course.building}
+        </div>
+      )}
+    </article>
+  );
+}
+
+// =====================================
+// MAIN ROUTINE PAGE
+// =====================================
+
+export default function RoutinePage() {
+  const navigate = useNavigate();
+
+  // Section and Lab
   const [section, setSection] = useState("B");
   const [lab, setLab] = useState("B2");
-  const [selectedSection, setSelectedSection] = useState("B");
-  const [selectedLab, setSelectedLab] = useState("B2");
-  const [view, setView] = useState("weekly");
-  const [search, setSearch] = useState("");
-  const [selectedDay, setSelectedDay] = useState("All");
 
-  const today = new Date().toLocaleDateString("en-US", {
+  const [activeSection, setActiveSection] = useState("B");
+  const [activeLab, setActiveLab] = useState("B2");
+
+  // View options
+  const [view, setView] = useState("grid");
+  const [activeDay, setActiveDay] = useState("All");
+  const [search, setSearch] = useState("");
+
+  // Live clock
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 60000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  const today = now.toLocaleDateString("en-US", {
     weekday: "long",
   });
 
-  const studentRoutine = getStudentRoutine(
-    selectedSection,
-    selectedLab
-  );
+  const currentMinutes =
+    now.getHours() * 60 + now.getMinutes();
 
-  const sortedRoutine = [...studentRoutine].sort((a, b) =>
-    a.startTime.localeCompare(b.startTime)
-  );
+  // =====================================
+  // ROUTINE DATA
+  // =====================================
+
+  const routine = useMemo(() => {
+    return getStudentRoutine(
+      activeSection,
+      activeLab
+    );
+  }, [activeSection, activeLab]);
+
+  const sortedRoutine = useMemo(() => {
+    return [...routine].sort(
+      (a, b) =>
+        toMinutes(a.startTime) -
+        toMinutes(b.startTime)
+    );
+  }, [routine]);
 
   const todayClasses = sortedRoutine.filter(
     (course) => course.day === today
   );
 
-  const calculateDuration = (course) => {
-    const [sh, sm] = course.startTime.split(":").map(Number);
-    const [eh, em] = course.endTime.split(":").map(Number);
+  // =====================================
+  // LIVE CLASS STATUS
+  // =====================================
 
-    return Math.max(0, (eh * 60 + em - sh * 60 - sm) / 60);
-  };
+  const currentClass = todayClasses.find(
+    (course) =>
+      toMinutes(course.startTime) <=
+        currentMinutes &&
+      toMinutes(course.endTime) >
+        currentMinutes
+  );
 
-  const weeklyHours = studentRoutine.reduce(
-    (total, course) => total + calculateDuration(course),
+  const nextClass = todayClasses.find(
+    (course) =>
+      toMinutes(course.startTime) >
+      currentMinutes
+  );
+
+  const remainingMinutes = nextClass
+    ? toMinutes(nextClass.startTime) -
+      currentMinutes
+    : null;
+
+  const nextClassCountdown =
+    remainingMinutes !== null
+      ? `${Math.floor(remainingMinutes / 60)}h ${
+          remainingMinutes % 60
+        }m`
+      : null;
+
+  // =====================================
+  // STATISTICS
+  // =====================================
+
+  const weeklyHours = routine.reduce(
+    (total, course) => {
+      const duration =
+        toMinutes(course.endTime) -
+        toMinutes(course.startTime);
+
+      return total + Math.max(0, duration) / 60;
+    },
     0
   );
 
-  const filteredRoutine = sortedRoutine.filter((course) => {
-    const query = search.toLowerCase().trim();
+  // =====================================
+  // SEARCH
+  // =====================================
 
-    const matchesSearch = [
-      course.courseCode,
-      course.courseName,
-      course.faculty,
-      course.room,
-      course.building,
-    ]
-      .some((value) =>
-        String(value || "").toLowerCase().includes(query)
+  const filteredRoutine = sortedRoutine.filter(
+    (course) => {
+      const courseText = [
+        course.courseCode,
+        course.courseName,
+        course.faculty,
+        course.room,
+        course.building,
+        course.type,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return courseText.includes(
+        search.toLowerCase().trim()
       );
+    }
+  );
 
-    const matchesDay =
-      selectedDay === "All" || course.day === selectedDay;
+  const displayedDays =
+    activeDay === "All"
+      ? days
+      : [activeDay];
 
-    return matchesSearch && matchesDay;
-  });
+  // =====================================
+  // BUTTON FUNCTIONS
+  // =====================================
 
   const applyRoutine = () => {
-    setSelectedSection(section);
-    setSelectedLab(lab);
+    setActiveSection(section);
+    setActiveLab(lab);
+    setSearch("");
+    setActiveDay("All");
   };
 
-  const handleSectionChange = (value) => {
+  const changeSection = (value) => {
     setSection(value);
     setLab(`${value}1`);
   };
 
-  const renderClassCard = (course) => (
-    <div
-      className={`routine-class-card ${
-        course.type === "Lab" ? "lab-class" : "theory-class"
-      }`}
-      key={course.id}
-    >
-      <div className="routine-class-top">
-        <strong>{course.courseCode}</strong>
-        <span>{course.type}</span>
-      </div>
+  const selectDay = (day) => {
+    setActiveDay(day);
 
-      <h4>{course.courseName}</h4>
-      <p>Faculty: {course.faculty}</p>
-      <p>Room: {course.room}</p>
+    if (day !== "All") {
+      setView("agenda");
+    }
+  };
 
-      <div className="routine-class-time">
-        {formatTime(course.startTime)} -{" "}
-        {formatTime(course.endTime)}
-      </div>
-    </div>
-  );
+  const printRoutine = () => {
+    setView("grid");
+    setActiveDay("All");
+    setSearch("");
+
+    setTimeout(() => {
+      window.print();
+    }, 250);
+  };
+
+  // =====================================
+  // JSX
+  // =====================================
 
   return (
     <div className="routine-page">
-      {/* Hero Section */}
-      <section className="routine-hero">
-        <div>
-          <p className="routine-eyebrow">
-            CAMPUSWISE / CLASS ROUTINE
-          </p>
-          <h1>My Class Routine</h1>
-          <p>
-            Your personalized class schedule
-            <br />
-            Section {selectedSection} • Lab {selectedLab}
-          </p>
-        </div>
 
-        <button
-          className="routine-print-btn"
-          onClick={() => window.print()}
-        >
-          Print / Save as PDF
-        </button>
-      </section>
+      {/* =========================
+          HEADER
+      ========================= */}
 
-      {/* Routine Selector */}
-      <section className="routine-selector">
-        <div className="routine-section-heading">
-          <div>
-            <h2>Assigned Routine</h2>
-            <p>Choose your theory section and lab group</p>
-          </div>
-          <div className="routine-current-profile">
-            Section {selectedSection} • Lab {selectedLab}
-          </div>
-        </div>
+      <header className="cw-topbar">
+        <div className="cw-topbar-inner">
 
-        <div className="routine-selector-controls">
-          <div className="routine-field">
-            <label>Section</label>
-            <select
-              value={section}
-              onChange={(e) =>
-                handleSectionChange(e.target.value)
-              }
-            >
-              {sections.map((item) => (
-                <option key={item} value={item}>
-                  Section {item}
-                </option>
-              ))}
-            </select>
-          </div>
+          <div className="cw-brand">
+            <div className="cw-brand-icon">
+              C
+            </div>
 
-          <div className="routine-field">
-            <label>Lab Group</label>
-            <select
-              value={lab}
-              onChange={(e) => setLab(e.target.value)}
-            >
-              {labSections[section].map((item) => (
-                <option key={item} value={item}>
-                  Lab {item}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            className="routine-apply-btn"
-            onClick={applyRoutine}
-          >
-            Apply Routine
-          </button>
-        </div>
-      </section>
-
-      {/* Statistics */}
-      <section className="routine-stats">
-        <div className="routine-stat-card">
-          <p>Today's Classes</p>
-          <h2>{todayClasses.length}</h2>
-          <span>{today}</span>
-        </div>
-
-        <div className="routine-stat-card">
-          <p>Weekly Classes</p>
-          <h2>{studentRoutine.length}</h2>
-          <span>Total scheduled classes</span>
-        </div>
-
-        <div className="routine-stat-card">
-          <p>Weekly Contact Hours</p>
-          <h2>{weeklyHours.toFixed(1)} hrs</h2>
-          <span>Class hours per week</span>
-        </div>
-
-        <div className="routine-stat-card">
-          <p>Active Profile</p>
-          <h2>{selectedSection} / {selectedLab}</h2>
-          <span>Selected section and lab</span>
-        </div>
-      </section>
-
-      {/* Today's Lectures */}
-      <section className="routine-today">
-        <div className="routine-section-heading">
-          <div>
-            <h2>Today's Lectures ({today})</h2>
-            <p>
-              Section {selectedSection} • Lab {selectedLab}
-            </p>
-          </div>
-          <div className="routine-current-profile">
-            {todayClasses.length} classes today
-          </div>
-        </div>
-
-        {todayClasses.length === 0 ? (
-          <div className="routine-empty">
-            No classes scheduled for today.
-          </div>
-        ) : (
-          <div className="routine-today-grid">
-            {todayClasses.map(renderClassCard)}
-          </div>
-        )}
-      </section>
-
-      {/* Full Routine */}
-      <section className="routine-weekly">
-        <div className="routine-section-heading">
-          <div>
-            <h2>Full Class Routine</h2>
-            <p>
-              Section {selectedSection} • Lab {selectedLab}
-            </p>
-          </div>
-          <div className="routine-view-buttons">
-            <button
-              className={view === "weekly" ? "active" : ""}
-              onClick={() => setView("weekly")}
-            >
-              Overall Routine Grid
-            </button>
-            <button
-              className={view === "daily" ? "active" : ""}
-              onClick={() => setView("daily")}
-            >
-              Day-by-Day
-            </button>
-          </div>
-        </div>
-
-        {/* Search */}
-        <input
-          className="routine-search"
-          type="search"
-          placeholder="Search course code, title, faculty, room..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-
-        {/* Day Filter */}
-        <div className="routine-day-filters">
-          <button
-            className={selectedDay === "All" ? "active" : ""}
-            onClick={() => setSelectedDay("All")}
-          >
-            All Days
-          </button>
-
-          {days.map((day) => (
-            <button
-              key={day}
-              className={selectedDay === day ? "active" : ""}
-              onClick={() => setSelectedDay(day)}
-            >
-              {day}{" "}
-              {filteredRoutine.filter((c) => c.day === day).length}
-            </button>
-          ))}
-        </div>
-
-        {view === "daily" ? (
-          <div className="routine-today-grid">
-            {filteredRoutine.length ? (
-              filteredRoutine.map(renderClassCard)
-            ) : (
-              <div className="routine-empty">
-                No matching classes found.
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="routine-grid-scroll">
-            <div className="routine-weekly-grid">
-              <div className="routine-grid-header time-header">
-                Time
-              </div>
-
-              {days.map((day) => (
-                <div
-                  key={day}
-                  className={`routine-grid-header ${
-                    day === today ? "today-header" : ""
-                  }`}
-                >
-                  {day}
-                  {day === today && (
-                    <span className="routine-today-badge">
-                      Today
-                    </span>
-                  )}
-                </div>
-              ))}
-
-              {timeSlots.map((slot) => (
-                <React.Fragment key={slot.start}>
-                  <div className="routine-time-cell">
-                    {formatTime(slot.start)} -{" "}
-                    {formatTime(slot.end)}
-                  </div>
-
-                  {days.map((day) => {
-                    const classes = filteredRoutine.filter(
-                      (course) =>
-                        course.day === day &&
-                        course.startTime < slot.end &&
-                        course.endTime > slot.start
-                    );
-
-                    return (
-                      <div
-                        key={`${day}-${slot.start}`}
-                        className={`routine-grid-cell ${
-                          day === today ? "today-cell" : ""
-                        }`}
-                      >
-                        {classes.length ? (
-                          classes.map(renderClassCard)
-                        ) : (
-                          <span className="routine-empty-slot">
-                            •
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </React.Fragment>
-              ))}
+            <div className="cw-brand-name">
+              <strong>CampusWise</strong>
+              <span>Routine Portal</span>
             </div>
           </div>
-        )}
 
-        <div className="routine-grid-footer">
-          <span>
-            CampusWise • Section {selectedSection} •
-            Lab {selectedLab}
-          </span>
-          <button onClick={() => window.print()}>
-            Print / Download Routine
-          </button>
+          <div className="cw-top-actions">
+
+            <button
+              type="button"
+              className="cw-back-button"
+              onClick={() =>
+                navigate("/dashboard")
+              }
+            >
+              <span>←</span>
+              <span>Back to Dashboard</span>
+            </button>
+
+            <button
+              type="button"
+              className="cw-bell-button"
+              title="Notifications coming soon"
+              aria-label="Notifications coming soon"
+              disabled
+            >
+              🔔
+            </button>
+
+            <button
+              type="button"
+              className="cw-profile-button"
+              onClick={() =>
+                navigate("/profile")
+              }
+              title="My Profile"
+            >
+              <span className="cw-avatar">
+                S
+              </span>
+
+              <span className="cw-profile-text">
+                <strong>Student</strong>
+                <small>My Profile</small>
+              </span>
+
+              <span className="cw-chevron">
+                ⌄
+              </span>
+            </button>
+
+          </div>
         </div>
-      </section>
+      </header>
+
+      {/* =========================
+          MAIN CONTENT
+      ========================= */}
+
+      <main className="cw-main">
+
+        {/* =====================
+            HERO
+        ===================== */}
+
+        <section className="cw-hero">
+
+          <div className="cw-hero-content">
+
+            <span className="cw-hero-tag">
+              <span className="cw-green-dot" />
+              YOUR ACADEMIC COMPANION
+            </span>
+
+            <h1>
+              My Class Routine
+              <span className="cw-hero-period">
+                .
+              </span>
+            </h1>
+
+            <p>
+              Stay organized, stay ahead.
+              Your personalized academic
+              schedule, all in one place.
+            </p>
+
+            <div className="cw-hero-chips">
+              <span>
+                Software Engineering
+              </span>
+
+              <span>
+                Section {activeSection}
+              </span>
+
+              <span>
+                Lab {activeLab}
+              </span>
+            </div>
+
+          </div>
+
+          <div className="cw-hero-side">
+
+            <div className="cw-hero-calendar">
+
+              <span className="cw-hero-calendar-label">
+                TODAY'S SCHEDULE
+              </span>
+
+              <strong>{today}</strong>
+
+              <span>
+                {todayClasses.length} classes
+                scheduled
+              </span>
+
+            </div>
+
+            <button
+              type="button"
+              className="cw-hero-export"
+              onClick={printRoutine}
+            >
+              ↓ Download Routine
+            </button>
+
+          </div>
+
+        </section>
+
+        {/* =====================
+            ROUTINE SELECTOR
+        ===================== */}
+
+        <section className="cw-selector-panel">
+
+          <div className="cw-selector-summary">
+
+            <div className="cw-section-icon">
+              {activeSection}
+            </div>
+
+            <div>
+
+              <span className="cw-muted-label">
+                YOUR SELECTED ROUTINE
+              </span>
+
+              <h3>
+                Section {activeSection}
+
+                <span className="cw-summary-dot">
+                  •
+                </span>
+
+                Lab {activeLab}
+              </h3>
+
+              <p>
+                Switch sections to explore
+                other schedules
+              </p>
+
+            </div>
+          </div>
+
+          <div className="cw-selector-form">
+
+            <label>
+              Theory Section
+
+              <select
+                value={section}
+                onChange={(e) =>
+                  changeSection(
+                    e.target.value
+                  )
+                }
+              >
+                {sections.map((item) => (
+                  <option
+                    key={item}
+                    value={item}
+                  >
+                    Section {item}
+                  </option>
+                ))}
+              </select>
+
+            </label>
+
+            <label>
+              Lab Group
+
+              <select
+                value={lab}
+                onChange={(e) =>
+                  setLab(e.target.value)
+                }
+              >
+                {labSections[section].map(
+                  (item) => (
+                    <option
+                      key={item}
+                      value={item}
+                    >
+                      Lab {item}
+                    </option>
+                  )
+                )}
+              </select>
+
+            </label>
+
+            <button
+              type="button"
+              className="cw-primary-button"
+              onClick={applyRoutine}
+            >
+              Apply →
+            </button>
+
+          </div>
+
+        </section>
+
+        {/* =====================
+            STATISTICS
+        ===================== */}
+
+        <section className="cw-stats">
+
+          <div className="cw-stat">
+
+            <div className="cw-stat-icon cw-blue-icon">
+              ▦
+            </div>
+
+            <p>Today's Classes</p>
+
+            <h2>
+              {todayClasses.length}
+            </h2>
+
+            <span>
+              Scheduled for {today}
+            </span>
+
+          </div>
+
+          <div className="cw-stat">
+
+            <div className="cw-stat-icon cw-violet-icon">
+              ▤
+            </div>
+
+            <p>Weekly Classes</p>
+
+            <h2>
+              {routine.length}
+            </h2>
+
+            <span>
+              Total lectures & labs
+            </span>
+
+          </div>
+
+          <div className="cw-stat">
+
+            <div className="cw-stat-icon cw-teal-icon">
+              ◷
+            </div>
+
+            <p>Weekly Contact Hours</p>
+
+            <h2>
+              {weeklyHours.toFixed(1)}
+              <small> hrs</small>
+            </h2>
+
+            <span>
+              Total scheduled time
+            </span>
+
+          </div>
+
+          <div className="cw-stat">
+
+            <div className="cw-stat-icon cw-orange-icon">
+              ⌁
+            </div>
+
+            <p>Selected Lab</p>
+
+            <h2>
+              {activeLab}
+            </h2>
+
+            <span>
+              Section {activeSection}
+            </span>
+
+          </div>
+
+        </section>
+
+        {/* =====================
+            LIVE CLASS STATUS
+        ===================== */}
+
+        <section className="cw-status-panel">
+
+          <div className="cw-status-left">
+
+            <div className="cw-status-symbol">
+              ◷
+            </div>
+
+            <div>
+
+              <span className="cw-muted-label">
+                LIVE CLASS STATUS
+              </span>
+
+              {currentClass ? (
+                <>
+                  <h3>
+                    Class in Progress
+                  </h3>
+
+                  <p>
+                    {currentClass.courseName}
+                    {" • "}
+                    Room {currentClass.room}
+                  </p>
+                </>
+              ) : nextClass ? (
+                <>
+                  <h3>
+                    Next Up:{" "}
+                    {nextClass.courseName}
+                  </h3>
+
+                  <p>
+                    {formatTime(
+                      nextClass.startTime
+                    )}
+                    {" • "}
+                    Room {nextClass.room}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h3>
+                    No More Classes Today
+                  </h3>
+
+                  <p>
+                    You're all caught up
+                    for today.
+                  </p>
+                </>
+              )}
+
+            </div>
+
+          </div>
+
+          <div className="cw-status-right">
+
+            {currentClass ? (
+              <>
+                <small>
+                  ONGOING NOW
+                </small>
+                <strong>
+                  Live Class
+                </strong>
+              </>
+            ) : nextClass ? (
+              <>
+                <small>
+                  STARTS IN
+                </small>
+                <strong>
+                  {nextClassCountdown}
+                </strong>
+              </>
+            ) : (
+              <>
+                <small>STATUS</small>
+                <strong>
+                  All Done ✓
+                </strong>
+              </>
+            )}
+
+          </div>
+
+        </section>
+
+        {/* =====================
+            TODAY'S CLASSES
+        ===================== */}
+
+        <section className="cw-panel cw-today-panel">
+
+          <div className="cw-panel-heading">
+
+            <div>
+
+              <span className="cw-section-overline">
+                YOUR DAY AT A GLANCE
+              </span>
+
+              <h2>
+                Today's Classes
+              </h2>
+
+              <p>
+                {today}
+                {" • "}
+                Section {activeSection}
+                {" • "}
+                Lab {activeLab}
+              </p>
+
+            </div>
+
+            <span className="cw-count-pill">
+              {todayClasses.length} Classes
+            </span>
+
+          </div>
+
+          {todayClasses.length > 0 ? (
+
+            <div className="cw-today-list">
+
+              {todayClasses.map(
+                (course) => (
+                  <ClassCard
+                    key={course.id}
+                    course={course}
+                  />
+                )
+              )}
+
+            </div>
+
+          ) : (
+
+            <div className="cw-empty-state">
+
+              <span>☀</span>
+
+              <h3>
+                No classes today
+              </h3>
+
+              <p>
+                Enjoy your free time!
+              </p>
+
+            </div>
+
+          )}
+
+        </section>
+
+        {/* =====================
+            WEEKLY ROUTINE
+        ===================== */}
+
+        <section className="cw-panel cw-weekly-panel">
+
+          <div className="cw-panel-heading">
+
+            <div>
+
+              <span className="cw-section-overline">
+                ACADEMIC PLANNER
+              </span>
+
+              <h2>
+                Weekly Timetable
+              </h2>
+
+              <p>
+                Section {activeSection}
+                {" • "}
+                Lab {activeLab}
+              </p>
+
+            </div>
+
+            <div className="cw-view-switch">
+
+              <button
+                type="button"
+                className={
+                  view === "grid"
+                    ? "active"
+                    : ""
+                }
+                onClick={() => {
+                  setView("grid");
+                  setActiveDay("All");
+                }}
+              >
+                ▦ Grid View
+              </button>
+
+              <button
+                type="button"
+                className={
+                  view === "agenda"
+                    ? "active"
+                    : ""
+                }
+                onClick={() =>
+                  setView("agenda")
+                }
+              >
+                ☷ Agenda
+              </button>
+
+            </div>
+
+          </div>
+
+          {/* SEARCH */}
+
+          <div className="cw-toolbar">
+
+            <div className="cw-search-wrap">
+
+              <span>⌕</span>
+
+              <input
+                type="search"
+                placeholder="Search courses, faculty, room..."
+                value={search}
+                onChange={(e) =>
+                  setSearch(
+                    e.target.value
+                  )
+                }
+              />
+
+            </div>
+
+            <div className="cw-legend">
+
+              <span>
+                <i className="cw-legend-theory" />
+                Theory
+              </span>
+
+              <span>
+                <i className="cw-legend-lab" />
+                Lab
+              </span>
+
+            </div>
+
+          </div>
+
+          {/* DAY FILTERS */}
+
+          <div className="cw-days">
+
+            <button
+              type="button"
+              className={
+                activeDay === "All"
+                  ? "active"
+                  : ""
+              }
+              onClick={() => {
+                setActiveDay("All");
+                setView("grid");
+              }}
+            >
+              All Days
+            </button>
+
+            {days.map((day) => (
+
+              <button
+                type="button"
+                key={day}
+                className={
+                  activeDay === day
+                    ? "active"
+                    : ""
+                }
+                onClick={() =>
+                  selectDay(day)
+                }
+              >
+                {day.slice(0, 3)}
+
+                <span>
+                  {
+                    routine.filter(
+                      (course) =>
+                        course.day === day
+                    ).length
+                  }
+                </span>
+              </button>
+
+            ))}
+
+          </div>
+
+          {/* GRID VIEW */}
+
+          {view === "grid" ? (
+
+            <div className="cw-grid-scroll">
+
+              <div className="cw-timetable">
+
+                <div className="cw-grid-day cw-grid-time-label">
+                  Time
+                </div>
+
+                {days.map((day) => (
+
+                  <div
+                    key={day}
+                    className={`cw-grid-day ${
+                      day === today
+                        ? "cw-grid-today"
+                        : ""
+                    }`}
+                  >
+                    {day.slice(0, 3)}
+
+                    {day === today && (
+                      <small>
+                        Today
+                      </small>
+                    )}
+                  </div>
+
+                ))}
+
+                {TIME_SLOTS.map(
+                  ([start, end]) => (
+
+                    <React.Fragment key={start}>
+
+                      <div className="cw-grid-time">
+
+                        <strong>
+                          {formatTime(start)}
+                        </strong>
+
+                        <span>
+                          {formatTime(end)}
+                        </span>
+
+                      </div>
+
+                      {days.map((day) => {
+
+                        const classes =
+                          filteredRoutine.filter(
+                            (course) =>
+                              course.day === day &&
+                              course.startTime >= start &&
+                              course.startTime < end
+                          );
+
+                        return (
+
+                          <div
+                            key={`${day}-${start}`}
+                            className={`cw-grid-cell ${
+                              day === today
+                                ? "cw-highlight-cell"
+                                : ""
+                            }`}
+                          >
+
+                            {classes.length ? (
+
+                              classes.map(
+                                (course) => (
+
+                                  <ClassCard
+                                    key={course.id}
+                                    course={course}
+                                    compact
+                                  />
+
+                                )
+                              )
+
+                            ) : (
+
+                              <span className="cw-grid-empty">
+                                ·
+                              </span>
+
+                            )}
+
+                          </div>
+
+                        );
+                      })}
+
+                    </React.Fragment>
+
+                  )
+                )}
+
+              </div>
+
+            </div>
+
+          ) : (
+
+            /* AGENDA VIEW */
+
+            <div className="cw-agenda">
+
+              {displayedDays.map((day) => {
+
+                const classes =
+                  filteredRoutine.filter(
+                    (course) =>
+                      course.day === day
+                  );
+
+                return (
+
+                  <div
+                    className="cw-agenda-day"
+                    key={day}
+                  >
+
+                    <div className="cw-agenda-heading">
+
+                      <h3>
+                        {day}
+                      </h3>
+
+                      <span>
+                        {classes.length} classes
+                      </span>
+
+                    </div>
+
+                    {classes.length ? (
+
+                      <div className="cw-agenda-cards">
+
+                        {classes.map(
+                          (course) => (
+
+                            <ClassCard
+                              key={course.id}
+                              course={course}
+                            />
+
+                          )
+                        )}
+
+                      </div>
+
+                    ) : (
+
+                      <p className="cw-agenda-empty">
+                        No classes scheduled
+                      </p>
+
+                    )}
+
+                  </div>
+
+                );
+              })}
+
+            </div>
+
+          )}
+
+          {/* PRINT FOOTER */}
+
+          <div className="cw-table-footer">
+
+            <span>
+              CampusWise
+              {" • "}
+              Section {activeSection}
+              {" • "}
+              Lab {activeLab}
+            </span>
+
+            <button
+              type="button"
+              onClick={printRoutine}
+            >
+              ↓ Print / Save PDF
+            </button>
+
+          </div>
+
+        </section>
+
+        {/* =====================
+            FOOTER
+        ===================== */}
+
+        <footer className="cw-footer">
+
+          <span>
+            © CampusWise • Made for smarter student life
+          </span>
+
+          <span>
+            Routine Preview • Sample Data
+          </span>
+
+        </footer>
+
+      </main>
+
     </div>
   );
-};
-
-export default RoutinePage;
+}
