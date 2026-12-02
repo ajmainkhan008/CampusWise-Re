@@ -11,6 +11,7 @@ import InternshipDetail from './pages/InternshipDetail'
 import Chatbot from './pages/Chatbot'
 import RoutinePage from './routine/RoutinePage'
 
+import AdminLayout from './pages/AdminLayout'
 import AdminPanel from './pages/AdminPanel'
 import AdminInternships from './pages/AdminInternships'
 import AdminEvents from './pages/AdminEvents'
@@ -31,15 +32,19 @@ function App() {
       <Route path="/profile" element={<Profile />} />
       <Route path="/chatbot" element={<Chatbot />} />
 
+      <Route path="/guest-chat" element={<Chatbot guestMode />} />
+
       <Route path="/internships" element={<Internships />} />
       <Route path="/internships/:id" element={<InternshipDetail />} />
 
-      <Route path="/admin" element={<AdminPanel />} />
-      <Route path="/admin/internships" element={<AdminInternships />} />
-      <Route path="/admin/events" element={<AdminEvents />} />
-      <Route path="/admin/routine" element={<AdminRoutine />} />
-      <Route path="/admin/documents" element={<AdminDocuments />} />
-      <Route path="/admin/requests" element={<AdminRequests />} />
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<AdminPanel />} />
+        <Route path="internships" element={<AdminInternships />} />
+        <Route path="events" element={<AdminEvents />} />
+        <Route path="routine" element={<AdminRoutine />} />
+        <Route path="documents" element={<AdminDocuments />} />
+        <Route path="requests" element={<AdminRequests />} />
+      </Route>
 
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>

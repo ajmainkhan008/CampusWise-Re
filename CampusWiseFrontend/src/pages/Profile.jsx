@@ -2,13 +2,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
+import ThemeToggle from '../components/ThemeToggle'
 
 function Profile() {
   const navigate = useNavigate()
-
-  // =====================================
-  // PROFILE STATE
-  // =====================================
 
   const [profile, setProfile] = useState({
     first_name: '',
@@ -26,10 +23,6 @@ function Profile() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  // =====================================
-  // PASSWORD STATE
-  // =====================================
-
   const [passwords, setPasswords] = useState({
     old_password: '',
     new_password: '',
@@ -38,10 +31,6 @@ function Profile() {
 
   const [passwordMessage, setPasswordMessage] = useState('')
   const [passwordError, setPasswordError] = useState('')
-
-  // =====================================
-  // FETCH PROFILE
-  // =====================================
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -62,20 +51,12 @@ function Profile() {
     fetchProfile()
   }, [navigate])
 
-  // =====================================
-  // PROFILE INPUT CHANGE
-  // =====================================
-
   const handleChange = (e) => {
     setProfile({
       ...profile,
       [e.target.name]: e.target.value,
     })
   }
-
-  // =====================================
-  // SAVE PROFILE
-  // =====================================
 
   const handleSave = async (e) => {
     e.preventDefault()
@@ -109,10 +90,6 @@ function Profile() {
     }
   }
 
-  // =====================================
-  // CHANGE PASSWORD
-  // =====================================
-
   const handlePasswordChange = async (e) => {
     e.preventDefault()
     setPasswordMessage('')
@@ -145,112 +122,95 @@ function Profile() {
     }
   }
 
-  // =====================================
-  // LOADING
-  // =====================================
+  const inputClass =
+    'w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-cyan-400 dark:focus:ring-cyan-900'
+
+  const labelClass =
+    'mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200'
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="text-base font-medium text-blue-700">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <p className="text-base font-medium text-blue-700 dark:text-cyan-400">
           Loading profile...
         </p>
       </div>
     )
   }
 
-  // =====================================
-  // PROFILE PAGE
-  // =====================================
-
   return (
-    <div className="min-h-screen bg-[#f5f8ff]">
+    <div className="min-h-screen bg-[#f5f8ff] text-slate-800 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
 
-      {/* =====================================
-          CAMPUSWISE HEADER
-      ===================================== */}
-
-      <header className="w-full border-b border-blue-100 bg-white shadow-sm">
+      <header className="w-full border-b border-blue-100 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
 
         <div className="mx-auto flex min-h-[76px] w-full max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
 
-          {/* LEFT: CAMPUSWISE BRANDING */}
-
           <div className="flex min-w-0 items-center gap-3">
 
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-950 via-blue-700 to-sky-400 text-sm font-black text-white shadow-lg shadow-blue-200">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-950 via-blue-700 to-sky-400 text-sm font-black text-white shadow-lg shadow-blue-200 dark:shadow-none">
               CW
             </div>
 
             <div className="min-w-0">
-
-              <h2 className="m-0 text-lg font-extrabold tracking-tight text-blue-700 sm:text-xl">
+              <h2 className="m-0 text-lg font-extrabold tracking-tight text-blue-700 dark:text-cyan-400 sm:text-xl">
                 CampusWise
               </h2>
 
-              <span className="block text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500 sm:text-xs">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500 dark:text-slate-400 sm:text-xs">
                 Edit Profile
               </span>
-
             </div>
 
           </div>
 
-          {/* RIGHT: BACK TO DASHBOARD */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
 
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard')}
-            className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs font-bold text-blue-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-400 hover:bg-blue-100 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:px-5 sm:text-sm"
-          >
-            <span className="text-lg leading-none" aria-hidden="true">
-              ←
-            </span>
+            <ThemeToggle />
 
-            <span>Back to Dashboard</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs font-bold text-blue-700 transition-all duration-200 hover:border-blue-400 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-cyan-300 dark:hover:border-cyan-500 dark:hover:bg-slate-700 sm:px-5 sm:text-sm"
+            >
+              <span className="text-lg leading-none" aria-hidden="true">
+                ←
+              </span>
+              <span className="hidden sm:inline">Back to Dashboard</span>
+              <span className="sm:hidden">Back</span>
+            </button>
+
+          </div>
 
         </div>
 
       </header>
 
-      {/* =====================================
-          MAIN PROFILE CONTENT
-      ===================================== */}
-
       <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-
-        {/* PAGE INTRODUCTION */}
 
         <div className="mb-7">
 
-          <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-600">
+          <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-blue-600 dark:text-cyan-400">
             ACCOUNT SETTINGS
           </span>
 
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             Edit Your Profile
           </h1>
 
-          <p className="mt-2 text-sm leading-relaxed text-slate-500">
+          <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
             Manage your personal information, update your
             profile picture, and keep your account secure.
           </p>
 
         </div>
 
-        {/* MAIN PROFILE CARD */}
-
-        <div className="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-xl shadow-blue-900/5">
-
-          {/* CARD BANNER */}
+        <div className="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-xl shadow-blue-900/5 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/20">
 
           <div className="relative overflow-hidden bg-gradient-to-r from-blue-950 via-blue-700 to-sky-500 px-6 py-7 text-white sm:px-8">
 
             <div className="pointer-events-none absolute -right-10 -top-20 h-52 w-52 rounded-full border-[35px] border-white/10" />
 
             <div className="relative z-10">
-
               <span className="text-xs font-bold uppercase tracking-[0.15em] text-blue-100">
                 PERSONAL INFORMATION
               </span>
@@ -262,19 +222,16 @@ function Profile() {
               <p className="mt-2 text-sm text-blue-100">
                 Keep your student details updated.
               </p>
-
             </div>
 
           </div>
 
           <div className="p-5 sm:p-8">
 
-            {/* MESSAGES */}
-
             {error && (
               <p
                 role="alert"
-                className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
               >
                 {error}
               </p>
@@ -283,23 +240,17 @@ function Profile() {
             {message && (
               <p
                 role="status"
-                className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700"
+                className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700 dark:border-green-900 dark:bg-green-950/50 dark:text-green-300"
               >
                 {message}
               </p>
             )}
 
-            {/* =====================================
-                EDIT PROFILE FORM
-            ===================================== */}
-
             <form onSubmit={handleSave} className="space-y-6">
 
-              {/* PROFILE PICTURE */}
+              <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-5 dark:border-slate-700 dark:bg-slate-800/60">
 
-              <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-5">
-
-                <label className="mb-4 block text-sm font-bold text-slate-800">
+                <label className="mb-4 block text-sm font-bold text-slate-800 dark:text-slate-100">
                   Profile Picture
                 </label>
 
@@ -309,13 +260,13 @@ function Profile() {
                     <img
                       src={URL.createObjectURL(image)}
                       alt="Selected profile"
-                      className="h-24 w-24 rounded-full border-4 border-white object-cover shadow-lg"
+                      className="h-24 w-24 rounded-full border-4 border-white object-cover shadow-lg dark:border-slate-600"
                     />
                   ) : profile.profile_image ? (
                     <img
                       src={profile.profile_image}
                       alt="Profile"
-                      className="h-24 w-24 rounded-full border-4 border-white object-cover shadow-lg"
+                      className="h-24 w-24 rounded-full border-4 border-white object-cover shadow-lg dark:border-slate-600"
                     />
                   ) : (
                     <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-blue-700 to-sky-400 text-3xl font-extrabold text-white shadow-lg">
@@ -324,8 +275,7 @@ function Profile() {
                   )}
 
                   <div className="min-w-0 flex-1">
-
-                    <p className="mb-3 text-sm font-semibold text-slate-700">
+                    <p className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
                       Upload a profile photo
                     </p>
 
@@ -333,159 +283,112 @@ function Profile() {
                       type="file"
                       accept="image/*"
                       onChange={(e) => setImage(e.target.files[0] || null)}
-                      className="block w-full max-w-sm text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-4 file:py-2.5 file:font-semibold file:text-white hover:file:bg-blue-700"
+                      className="block w-full max-w-sm text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-4 file:py-2.5 file:font-semibold file:text-white hover:file:bg-blue-700 dark:text-slate-300"
                     />
-
                   </div>
 
                 </div>
 
               </div>
 
-              {/* FORM FIELDS */}
-
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
-                {/* FIRST NAME */}
-
                 <div>
-                  <label
-                    htmlFor="profile-first-name"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                  >
+                  <label htmlFor="profile-first-name" className={labelClass}>
                     First Name
                   </label>
-
                   <input
                     id="profile-first-name"
                     name="first_name"
                     value={profile.first_name ?? ''}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className={inputClass}
                   />
                 </div>
 
-                {/* LAST NAME */}
-
                 <div>
-                  <label
-                    htmlFor="profile-last-name"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                  >
+                  <label htmlFor="profile-last-name" className={labelClass}>
                     Last Name
                   </label>
-
                   <input
                     id="profile-last-name"
                     name="last_name"
                     value={profile.last_name ?? ''}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className={inputClass}
                   />
                 </div>
 
-                {/* STUDENT ID */}
-
                 <div>
-                  <label
-                    htmlFor="profile-student-id"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                  >
+                  <label htmlFor="profile-student-id" className={labelClass}>
                     Student ID
                   </label>
-
                   <input
                     id="profile-student-id"
                     value={profile.student_id ?? ''}
                     disabled
-                    className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 p-3 text-sm text-slate-500"
+                    className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 p-3 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
                   />
                 </div>
 
-                {/* EMAIL */}
-
                 <div>
-                  <label
-                    htmlFor="profile-email"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                  >
+                  <label htmlFor="profile-email" className={labelClass}>
                     Email
                   </label>
-
                   <input
                     id="profile-email"
                     value={profile.email ?? ''}
                     disabled
-                    className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 p-3 text-sm text-slate-500"
+                    className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 p-3 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
                   />
                 </div>
 
-                {/* DEPARTMENT */}
-
                 <div>
-                  <label
-                    htmlFor="profile-department"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                  >
+                  <label htmlFor="profile-department" className={labelClass}>
                     Department
                   </label>
-
                   <input
                     id="profile-department"
                     name="department"
                     value={profile.department ?? ''}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className={inputClass}
                   />
                 </div>
 
-                {/* BATCH */}
-
                 <div>
-                  <label
-                    htmlFor="profile-batch"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                  >
+                  <label htmlFor="profile-batch" className={labelClass}>
                     Batch
                   </label>
-
                   <input
                     id="profile-batch"
                     name="batch"
                     value={profile.batch ?? ''}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className={inputClass}
                   />
                 </div>
 
-                {/* SECTION */}
-
                 <div>
-                  <label
-                    htmlFor="profile-section"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                  >
+                  <label htmlFor="profile-section" className={labelClass}>
                     Section
                   </label>
-
                   <input
                     id="profile-section"
                     name="section"
                     value={profile.section ?? ''}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className={inputClass}
                   />
                 </div>
 
               </div>
 
-              {/* SAVE BUTTON */}
-
-              <div className="flex justify-end border-t border-slate-100 pt-5">
+              <div className="flex justify-end border-t border-slate-100 pt-5 dark:border-slate-700">
 
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-gradient-to-r from-blue-700 to-sky-500 px-8 py-3 font-bold text-white shadow-lg shadow-blue-200 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl sm:w-auto"
+                  className="w-full rounded-xl bg-gradient-to-r from-blue-700 to-sky-500 px-8 py-3 font-bold text-white shadow-lg shadow-blue-200 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl dark:shadow-none sm:w-auto"
                 >
                   Save Changes
                 </button>
@@ -498,23 +401,19 @@ function Profile() {
 
         </div>
 
-        {/* =====================================
-            CHANGE PASSWORD
-        ===================================== */}
-
-        <section className="mt-8 rounded-2xl border border-blue-100 bg-white p-5 shadow-xl shadow-blue-900/5 sm:p-8">
+        <section className="mt-8 rounded-2xl border border-blue-100 bg-white p-5 shadow-xl shadow-blue-900/5 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/20 sm:p-8">
 
           <div className="mb-6">
 
-            <span className="text-xs font-extrabold uppercase tracking-[0.15em] text-blue-600">
+            <span className="text-xs font-extrabold uppercase tracking-[0.15em] text-blue-600 dark:text-cyan-400">
               ACCOUNT SECURITY
             </span>
 
-            <h2 className="mt-2 text-xl font-extrabold text-slate-900">
+            <h2 className="mt-2 text-xl font-extrabold text-slate-900 dark:text-white">
               Change Password
             </h2>
 
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Update your password to keep your account secure.
             </p>
 
@@ -523,7 +422,7 @@ function Profile() {
           {passwordError && (
             <p
               role="alert"
-              className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+              className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
             >
               {passwordError}
             </p>
@@ -532,7 +431,7 @@ function Profile() {
           {passwordMessage && (
             <p
               role="status"
-              className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700"
+              className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700 dark:border-green-900 dark:bg-green-950/50 dark:text-green-300"
             >
               {passwordMessage}
             </p>
@@ -541,13 +440,9 @@ function Profile() {
           <form onSubmit={handlePasswordChange} className="space-y-5">
 
             <div>
-              <label
-                htmlFor="profile-current-password"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
+              <label htmlFor="profile-current-password" className={labelClass}>
                 Current Password
               </label>
-
               <input
                 id="profile-current-password"
                 type="password"
@@ -560,18 +455,14 @@ function Profile() {
                   })
                 }
                 required
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className={inputClass}
               />
             </div>
 
             <div>
-              <label
-                htmlFor="profile-new-password"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
+              <label htmlFor="profile-new-password" className={labelClass}>
                 New Password
               </label>
-
               <input
                 id="profile-new-password"
                 type="password"
@@ -584,18 +475,14 @@ function Profile() {
                   })
                 }
                 required
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className={inputClass}
               />
             </div>
 
             <div>
-              <label
-                htmlFor="profile-confirm-password"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
+              <label htmlFor="profile-confirm-password" className={labelClass}>
                 Confirm New Password
               </label>
-
               <input
                 id="profile-confirm-password"
                 type="password"
@@ -608,28 +495,24 @@ function Profile() {
                   })
                 }
                 required
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className={inputClass}
               />
             </div>
 
             <div className="flex justify-end pt-2">
-
               <button
                 type="submit"
-                className="w-full rounded-xl bg-gradient-to-r from-blue-800 to-blue-600 px-8 py-3 font-bold text-white shadow-lg shadow-blue-200 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl sm:w-auto"
+                className="w-full rounded-xl bg-gradient-to-r from-blue-800 to-blue-600 px-8 py-3 font-bold text-white shadow-lg shadow-blue-200 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl dark:shadow-none sm:w-auto"
               >
                 Update Password
               </button>
-
             </div>
 
           </form>
 
         </section>
 
-        {/* FOOTER */}
-
-        <footer className="mt-8 pb-4 text-center text-xs text-slate-400">
+        <footer className="mt-8 pb-4 text-center text-xs text-slate-400 dark:text-slate-500">
           © CampusWise · Your Smart University Companion
         </footer>
 

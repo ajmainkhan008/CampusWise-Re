@@ -1,11 +1,9 @@
 
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import api from '../services/api'
 
 function AdminInternships() {
-  const navigate = useNavigate()
-
   const [stats, setStats] = useState({
     total_internships: 0,
     published_internships: 0,
@@ -52,27 +50,6 @@ function AdminInternships() {
 
   const [rejecting, setRejecting] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
-
-  // Verify Admin Permissions
-  useEffect(() => {
-    const checkRole = async () => {
-      try {
-        const res = await api.get('/auth/me/')
-
-        if (
-          res.data?.role !== 'admin' &&
-          res.data?.is_superuser !== true
-        ) {
-          alert('Access denied: Admin role required to access Internship Management.')
-          navigate('/dashboard', { replace: true })
-        }
-      } catch {
-        navigate('/', { replace: true })
-      }
-    }
-
-    checkRole()
-  }, [navigate])
 
   const loadStats = async () => {
     try {
@@ -133,7 +110,9 @@ function AdminInternships() {
 
       const res = await api.post('/internships/admin/import/', payload)
 
-      setSuccessMsg('Notice imported and extracted successfully! Ready for review.')
+      setSuccessMsg(
+        'Notice imported and extracted successfully! Ready for review.'
+      )
 
       setImportForm({
         email_subject: '',
@@ -148,7 +127,10 @@ function AdminInternships() {
       if (err.response?.status === 409 && err.response?.data?.duplicate) {
         setDuplicateWarning(err.response.data)
       } else {
-        setError(err.response?.data?.error || 'Failed to import notice. Please check inputs.')
+        setError(
+          err.response?.data?.error ||
+          'Failed to import notice. Please check inputs.'
+        )
       }
     } finally {
       setImporting(false)
@@ -215,16 +197,27 @@ function AdminInternships() {
       selectedDraft.extraction_status === 'not_internship' &&
       !reviewFields.is_internship_correction
     ) {
-      alert('This notice was classified as NOT an internship. You must explicitly check the Administrative Correction box before approving.')
+      alert(
+        'This notice was classified as NOT an internship. You must explicitly check the Administrative Correction box before approving.'
+      )
       return
     }
 
-    if (!reviewFields.company_name.trim() || !reviewFields.position.trim()) {
-      alert('Company Name and Position Title are required before approving.')
+    if (
+      !reviewFields.company_name.trim() ||
+      !reviewFields.position.trim()
+    ) {
+      alert(
+        'Company Name and Position Title are required before approving.'
+      )
       return
     }
 
-    if (!window.confirm(`Are you sure you want to approve and publish "${reviewFields.position}" to students?`)) {
+    if (
+      !window.confirm(
+        `Are you sure you want to approve and publish "${reviewFields.position}" to students?`
+      )
+    ) {
       return
     }
 
@@ -251,7 +244,10 @@ function AdminInternships() {
       setSelectedDraft(null)
       loadTabData()
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to approve internship.')
+      alert(
+        err.response?.data?.error ||
+        'Failed to approve internship.'
+      )
     }
   }
 
@@ -262,7 +258,9 @@ function AdminInternships() {
       await api.post(
         `/internships/admin/drafts/${selectedDraft.id}/reject/`,
         {
-          reason: rejectReason || 'Rejected by administrator during verification.',
+          reason:
+            rejectReason ||
+            'Rejected by administrator during verification.',
         }
       )
 
@@ -275,12 +273,14 @@ function AdminInternships() {
   }
 
   const handleToggleStatus = async (internship) => {
-    const newStatus = internship.status === 'open' ? 'closed' : 'open'
+    const newStatus =
+      internship.status === 'open' ? 'closed' : 'open'
 
     try {
-      await api.patch(`/internships/admin/manage/${internship.id}/`, {
-        status: newStatus,
-      })
+      await api.patch(
+        `/internships/admin/manage/${internship.id}/`,
+        { status: newStatus }
+      )
 
       loadTabData()
     } catch {
@@ -289,482 +289,602 @@ function AdminInternships() {
   }
 
   const handleDeleteInternship = async (internshipId) => {
-    if (!window.confirm('Are you sure you want to permanently delete this internship?')) {
+    if (
+      !window.confirm(
+        'Are you sure you want to permanently delete this internship?'
+      )
+    ) {
       return
     }
 
     try {
-      await api.delete(`/internships/admin/manage/${internshipId}/`)
+      await api.delete(
+        `/internships/admin/manage/${internshipId}/`
+      )
       loadTabData()
     } catch {
       alert('Failed to delete internship.')
     }
   }
 
+  const inputClass =
+    'mt-1 w-full rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-800 outline-none focus:border-blue-600 dark:border-slate-600 dark:bg-slate-800 dark:text-gray-200'
+
+  const labelClass =
+    'block text-sm font-semibold text-gray-700 dark:text-gray-300'
+
+  const cardClass =
+    'rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900'
+
   return (
-    <div className="min-h-screen bg-slate-100 pb-20">
-      <nav className="flex flex-wrap items-center justify-between gap-4 bg-white px-6 py-4 shadow-sm md:px-10">
-        <div className="flex items-center gap-3">
-          <Link to="/admin" className="text-2xl font-bold text-blue-700">
-            CampusWise
-          </Link>
+    <main className="mx-auto max-w-6xl px-4 py-8 pb-20 md:px-8">
 
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
-            Administrator Portal
-          </span>
-        </div>
+      <div className="mb-6">
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+          Internship Management
+        </h2>
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          Import CDC notices, review applications, and manage published internships.
+        </p>
+      </div>
 
-        <div className="flex items-center gap-3">
-          <Link
-            to="/internships"
-            className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50"
+      <div className="mb-6 flex flex-wrap gap-2 border-b border-gray-200 pb-2 dark:border-slate-700">
+        {[
+          { id: 'overview', label: '📊 Overview' },
+          { id: 'import', label: '📥 Import CDC Email' },
+          { id: 'pending', label: `⏳ Pending Review (${stats.pending_review})` },
+          { id: 'published', label: `✅ Published (${stats.published_internships})` },
+          { id: 'closed', label: `📁 Closed (${stats.closed_internships})` },
+          { id: 'history', label: '📜 Import History' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-lg px-4 py-2.5 text-sm font-bold transition ${
+              activeTab === tab.id
+                ? 'bg-blue-700 text-white shadow-sm'
+                : 'bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-800 dark:bg-slate-800 dark:text-gray-300 dark:hover:bg-slate-700'
+            }`}
           >
-            🎓 View as Student
-          </Link>
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-          <Link
-            to="/admin"
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            ← Admin Dashboard
-          </Link>
+      {error && (
+        <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+          {error}
         </div>
-      </nav>
+      )}
 
-      <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">
-        <div className="mb-6 flex flex-wrap gap-2 border-b border-gray-200 pb-2">
-          {[
-            { id: 'overview', label: '📊 Overview' },
-            { id: 'import', label: '📥 Import CDC Email' },
-            { id: 'pending', label: `⏳ Pending Review (${stats.pending_review})` },
-            { id: 'published', label: `✅ Published (${stats.published_internships})` },
-            { id: 'closed', label: `📁 Closed (${stats.closed_internships})` },
-            { id: 'history', label: '📜 Import History' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-lg px-4 py-2.5 text-sm font-bold transition ${
-                activeTab === tab.id
-                  ? 'bg-blue-700 text-white shadow-sm'
-                  : 'bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-800'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {successMsg && (
+        <div className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-300">
+          {successMsg}
         </div>
+      )}
 
-        {activeTab === 'overview' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-              <div className="rounded-xl bg-white p-5 shadow-sm border-t-4 border-blue-600">
-                <p className="text-xs font-semibold text-gray-400 uppercase">Total Notices</p>
-                <p className="mt-2 text-3xl font-extrabold text-gray-900">{stats.total_internships}</p>
+      {activeTab === 'overview' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+            {[
+              {
+                label: 'Total Notices',
+                value: stats.total_internships,
+                border: 'border-blue-600',
+                text: 'text-gray-900 dark:text-white',
+              },
+              {
+                label: 'Published Live',
+                value: stats.published_internships,
+                border: 'border-green-600',
+                text: 'text-green-700 dark:text-green-400',
+              },
+              {
+                label: 'Pending Review',
+                value: stats.pending_review,
+                border: 'border-amber-500',
+                text: 'text-amber-600 dark:text-amber-400',
+              },
+              {
+                label: 'Closed / Expired',
+                value: stats.closed_internships,
+                border: 'border-gray-400',
+                text: 'text-gray-700 dark:text-gray-300',
+              },
+              {
+                label: 'Rejected Imports',
+                value: stats.rejected_imports,
+                border: 'border-red-500',
+                text: 'text-red-600 dark:text-red-400',
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className={`rounded-xl border-t-4 ${item.border} bg-white p-5 shadow-sm dark:bg-slate-900`}
+              >
+                <p className="text-xs font-semibold uppercase text-gray-400">
+                  {item.label}
+                </p>
+                <p className={`mt-2 text-3xl font-extrabold ${item.text}`}>
+                  {item.value}
+                </p>
               </div>
-
-              <div className="rounded-xl bg-white p-5 shadow-sm border-t-4 border-green-600">
-                <p className="text-xs font-semibold text-gray-400 uppercase">Published Live</p>
-                <p className="mt-2 text-3xl font-extrabold text-green-700">{stats.published_internships}</p>
-              </div>
-
-              <div className="rounded-xl bg-white p-5 shadow-sm border-t-4 border-amber-500">
-                <p className="text-xs font-semibold text-gray-400 uppercase">Pending Review</p>
-                <p className="mt-2 text-3xl font-extrabold text-amber-600">{stats.pending_review}</p>
-              </div>
-
-              <div className="rounded-xl bg-white p-5 shadow-sm border-t-4 border-gray-400">
-                <p className="text-xs font-semibold text-gray-400 uppercase">Closed / Expired</p>
-                <p className="mt-2 text-3xl font-extrabold text-gray-700">{stats.closed_internships}</p>
-              </div>
-
-              <div className="rounded-xl bg-white p-5 shadow-sm border-t-4 border-red-500">
-                <p className="text-xs font-semibold text-gray-400 uppercase">Rejected Imports</p>
-                <p className="mt-2 text-3xl font-extrabold text-red-600">{stats.rejected_imports}</p>
-              </div>
-            </div>
-
-            <div className="rounded-2xl bg-white p-8 shadow-sm">
-              <h3 className="text-lg font-bold text-gray-900">Admin Workflow Shortcuts</h3>
-              <p className="text-sm text-gray-500 mt-1">
-                Import emails from Career Development Center (CDC), review Gemini AI extractions, or manage published postings.
-              </p>
-
-              <div className="mt-6 flex flex-wrap gap-4">
-                <button
-                  onClick={() => setActiveTab('import')}
-                  className="rounded-xl bg-blue-700 px-6 py-3 font-semibold text-white shadow hover:bg-blue-800 transition"
-                >
-                  📥 Paste New CDC Email Notice
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('pending')}
-                  className="rounded-xl border border-blue-600 px-6 py-3 font-semibold text-blue-700 hover:bg-blue-50 transition"
-                >
-                  ⏳ Review Pending Queue ({stats.pending_review})
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('published')}
-                  className="rounded-xl border border-gray-300 px-6 py-3 font-semibold text-gray-700 hover:bg-gray-50 transition"
-                >
-                  📋 Manage Published Listings
-                </button>
-              </div>
-            </div>
+            ))}
           </div>
-        )}
 
-        {activeTab === 'import' && (
-          <div className="rounded-2xl bg-white p-8 shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900">Import CDC Email Notice</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Paste the text of an internship announcement email received from the university CDC. Google Gemini AI will automatically extract key structured fields and create a draft for your verification.
+          <div className={cardClass}>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+              Admin Workflow Shortcuts
+            </h3>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Import emails from Career Development Center (CDC), review AI extractions, or manage published postings.
             </p>
 
-            {error && <div className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</div>}
-            {successMsg && <div className="mt-4 rounded-lg bg-green-50 p-4 text-sm text-green-700">{successMsg}</div>}
-
-            {duplicateWarning && (
-              <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
-                <h4 className="font-bold">⚠️ Duplicate Notice Detected</h4>
-                <p className="mt-1 text-sm">
-                  {duplicateWarning.message} (Previous Import ID: #{duplicateWarning.existing_id} - "{duplicateWarning.existing_subject}")
-                </p>
-
-                <div className="mt-4 flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleImportSubmit(null, true)}
-                    className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
-                  >
-                    Import Anyway (Allow Duplicate)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDuplicateWarning(null)}
-                    className="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-gray-700 border hover:bg-gray-50"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <form onSubmit={handleImportSubmit} className="mt-6 space-y-5">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700">Email Subject *</label>
-                <input
-                  type="text"
-                  required
-                  value={importForm.email_subject}
-                  onChange={(e) => setImportForm({ ...importForm, email_subject: e.target.value })}
-                  placeholder="e.g. Internship Opportunity for Software Engineering at BrainStation 23"
-                  className="mt-1 w-full rounded-lg border border-gray-300 p-3 text-sm outline-none focus:border-blue-600"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700">Sender Email (Optional)</label>
-                  <input
-                    type="email"
-                    value={importForm.sender_email}
-                    onChange={(e) => setImportForm({ ...importForm, sender_email: e.target.value })}
-                    placeholder="cdc@diu.edu.bd"
-                    className="mt-1 w-full rounded-lg border border-gray-300 p-3 text-sm outline-none focus:border-blue-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700">Source Notice Link (Optional)</label>
-                  <input
-                    type="url"
-                    value={importForm.source_link}
-                    onChange={(e) => setImportForm({ ...importForm, source_link: e.target.value })}
-                    placeholder="https://cdc.diu.edu.bd/notices/..."
-                    className="mt-1 w-full rounded-lg border border-gray-300 p-3 text-sm outline-none focus:border-blue-600"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700">Original Email Content *</label>
-                <textarea
-                  required
-                  rows={10}
-                  value={importForm.original_email_content}
-                  onChange={(e) => setImportForm({ ...importForm, original_email_content: e.target.value })}
-                  placeholder="Paste the full raw email text as received from CDC here..."
-                  className="mt-1 w-full rounded-lg border border-gray-300 p-3 font-mono text-sm outline-none focus:border-blue-600"
-                />
-              </div>
+            <div className="mt-6 flex flex-wrap gap-4">
+              <button
+                onClick={() => setActiveTab('import')}
+                className="rounded-xl bg-blue-700 px-6 py-3 font-semibold text-white shadow transition hover:bg-blue-800"
+              >
+                📥 Paste New CDC Email Notice
+              </button>
 
               <button
-                type="submit"
-                disabled={importing}
-                className="rounded-xl bg-blue-700 px-8 py-3.5 font-bold text-white shadow-md hover:bg-blue-800 disabled:opacity-60 transition"
+                onClick={() => setActiveTab('pending')}
+                className="rounded-xl border border-blue-600 px-6 py-3 font-semibold text-blue-700 transition hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
               >
-                {importing ? '🤖 Extracting with Gemini AI...' : '✨ Import & Extract Information'}
+                ⏳ Review Pending Queue ({stats.pending_review})
               </button>
-            </form>
+
+              <button
+                onClick={() => setActiveTab('published')}
+                className="rounded-xl border border-gray-300 px-6 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-slate-600 dark:text-gray-300 dark:hover:bg-slate-800"
+              >
+                📋 Manage Published Listings
+              </button>
+            </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {activeTab === 'pending' && (
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900">Pending Review Queue ({drafts.length})</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              All imported emails remain in draft state until reviewed and approved by an administrator.
-            </p>
+      {activeTab === 'import' && (
+        <div className={cardClass}>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            Import CDC Email Notice
+          </h2>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Paste the text of an internship announcement email received from the university CDC. Google Gemini AI will automatically extract key structured fields and create a draft for your verification.
+          </p>
 
-            {loading ? (
-              <p className="py-10 text-center text-gray-500">Loading pending drafts...</p>
-            ) : drafts.length === 0 ? (
-              <div className="py-12 text-center text-gray-500">
-                <span className="text-4xl">🎉</span>
-                <p className="mt-2 font-semibold">No pending drafts to review.</p>
+          {duplicateWarning && (
+            <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+              <h4 className="font-bold">
+                ⚠️ Duplicate Notice Detected
+              </h4>
+              <p className="mt-1 text-sm">
+                {duplicateWarning.message} (Previous Import ID: #{duplicateWarning.existing_id} - "{duplicateWarning.existing_subject}")
+              </p>
+
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleImportSubmit(null, true)}
+                  disabled={importing}
+                  className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
+                >
+                  Import Anyway (Allow Duplicate)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDuplicateWarning(null)}
+                  className="rounded-lg border bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:text-gray-200"
+                >
+                  Cancel
+                </button>
               </div>
-            ) : (
-              <div className="mt-6 space-y-4">
-                {drafts.map((draft) => {
-                  const ext = draft.extraction_result || {}
+            </div>
+          )}
 
-                  return (
-                    <div
-                      key={draft.id}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 p-5 hover:bg-slate-50 transition"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
-                            Draft #{draft.id}
-                          </span>
+          <form onSubmit={handleImportSubmit} className="mt-6 space-y-5">
+            <div>
+              <label className={labelClass}>
+                Email Subject *
+              </label>
+              <input
+                type="text"
+                required
+                value={importForm.email_subject}
+                onChange={(e) =>
+                  setImportForm({
+                    ...importForm,
+                    email_subject: e.target.value,
+                  })
+                }
+                placeholder="e.g. Internship Opportunity for Software Engineering at BrainStation 23"
+                className={inputClass}
+              />
+            </div>
 
-                          <span className={`rounded px-2 py-0.5 text-xs font-semibold ${
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className={labelClass}>
+                  Sender Email (Optional)
+                </label>
+                <input
+                  type="email"
+                  value={importForm.sender_email}
+                  onChange={(e) =>
+                    setImportForm({
+                      ...importForm,
+                      sender_email: e.target.value,
+                    })
+                  }
+                  placeholder="cdc@diu.edu.bd"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  Source Notice Link (Optional)
+                </label>
+                <input
+                  type="url"
+                  value={importForm.source_link}
+                  onChange={(e) =>
+                    setImportForm({
+                      ...importForm,
+                      source_link: e.target.value,
+                    })
+                  }
+                  placeholder="https://cdc.diu.edu.bd/notices/..."
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass}>
+                Original Email Content *
+              </label>
+              <textarea
+                required
+                rows={10}
+                value={importForm.original_email_content}
+                onChange={(e) =>
+                  setImportForm({
+                    ...importForm,
+                    original_email_content: e.target.value,
+                  })
+                }
+                placeholder="Paste the full raw email text as received from CDC here..."
+                className={`${inputClass} font-mono`}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={importing}
+              className="rounded-xl bg-blue-700 px-8 py-3.5 font-bold text-white shadow-md transition hover:bg-blue-800 disabled:opacity-60"
+            >
+              {importing
+                ? '🤖 Extracting with Gemini AI...'
+                : '✨ Import & Extract Information'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {activeTab === 'pending' && (
+        <div className={cardClass}>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            Pending Review Queue ({drafts.length})
+          </h2>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            All imported emails remain in draft state until reviewed and approved by an administrator.
+          </p>
+
+          {loading ? (
+            <p className="py-10 text-center text-gray-500">
+              Loading pending drafts...
+            </p>
+          ) : drafts.length === 0 ? (
+            <div className="py-12 text-center text-gray-500 dark:text-gray-400">
+              <span className="text-4xl">🎉</span>
+              <p className="mt-2 font-semibold">
+                No pending drafts to review.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-6 space-y-4">
+              {drafts.map((draft) => {
+                const ext = draft.extraction_result || {}
+
+                return (
+                  <div
+                    key={draft.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 p-5 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+                          Draft #{draft.id}
+                        </span>
+
+                        <span
+                          className={`rounded px-2 py-0.5 text-xs font-semibold ${
                             draft.extraction_status === 'success'
                               ? 'bg-green-100 text-green-800'
                               : 'bg-blue-100 text-blue-800'
-                          }`}>
-                            Status: {draft.extraction_status}
-                          </span>
-                        </div>
-
-                        <h4 className="mt-2 text-base font-bold text-gray-900">
-                          {ext.position || draft.email_subject}
-                        </h4>
-
-                        <p className="text-sm text-gray-600">
-                          Company: <span className="font-semibold">{ext.company_name || 'Pending Verification'}</span> • Deadline: {ext.application_deadline || 'None stated'}
-                        </p>
-
-                        <p className="text-xs text-gray-400 mt-1">
-                          Imported on {new Date(draft.created_at).toLocaleString()}
-                        </p>
-                      </div>
-
-                      <button
-                        onClick={() => openDraftForReview(draft)}
-                        className="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 shadow-sm"
-                      >
-                        Review & Verify →
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'published' && (
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900">Live Published Internships ({publishedList.length})</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              These postings are currently visible to enrolled students on their dashboard.
-            </p>
-
-            {loading ? (
-              <p className="py-10 text-center text-gray-500">Loading published listings...</p>
-            ) : publishedList.length === 0 ? (
-              <p className="py-12 text-center text-gray-500">No active published internships.</p>
-            ) : (
-              <div className="mt-6 space-y-4">
-                {publishedList.map((item) => (
-                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 p-5">
-                    <div>
-                      <h4 className="text-base font-bold text-gray-900">{item.position}</h4>
-                      <p className="text-sm text-gray-600">
-                        {item.company_name} • {item.location} • {item.employment_type}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        Deadline: <span className="font-semibold">{item.application_deadline || 'Open'}</span>
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Link
-                        to={`/internships/${item.id}`}
-                        className="rounded-lg border px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
-                      >
-                        View Public
-                      </Link>
-
-                      <button
-                        onClick={() => handleToggleStatus(item)}
-                        className="rounded-lg border border-amber-500 px-3 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-50"
-                      >
-                        Mark as Closed
-                      </button>
-
-                      <button
-                        onClick={() => handleDeleteInternship(item.id)}
-                        className="rounded-lg border border-red-500 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'closed' && (
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900">Closed & Expired Internships ({closedList.length})</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Notices whose application deadline has expired or were manually marked closed.
-            </p>
-
-            {loading ? (
-              <p className="py-10 text-center text-gray-500">Loading closed listings...</p>
-            ) : closedList.length === 0 ? (
-              <p className="py-12 text-center text-gray-500">No closed internships in archive.</p>
-            ) : (
-              <div className="mt-6 space-y-4">
-                {closedList.map((item) => (
-                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-5">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
-                          Closed
+                          }`}
+                        >
+                          Status: {draft.extraction_status}
                         </span>
-                        <h4 className="text-base font-bold text-gray-800">{item.position}</h4>
                       </div>
-                      <p className="text-sm text-gray-600 mt-1">
-                        {item.company_name} • Deadline: {item.application_deadline || 'Passed'}
+
+                      <h4 className="mt-2 text-base font-bold text-gray-900 dark:text-white">
+                        {ext.position || draft.email_subject}
+                      </h4>
+
+                      <p className="text-sm text-gray-600 dark:text-gray-300">
+                        Company:{' '}
+                        <span className="font-semibold">
+                          {ext.company_name || 'Pending Verification'}
+                        </span>
+                        {' • '}Deadline: {ext.application_deadline || 'None stated'}
+                      </p>
+
+                      <p className="mt-1 text-xs text-gray-400">
+                        Imported on {new Date(draft.created_at).toLocaleString()}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleToggleStatus(item)}
-                        className="rounded-lg border border-green-600 px-3 py-1.5 text-xs font-semibold text-green-700 hover:bg-green-50"
-                      >
-                        Re-open
-                      </button>
-
-                      <button
-                        onClick={() => handleDeleteInternship(item.id)}
-                        className="rounded-lg border border-red-500 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-                      >
-                        Delete
-                      </button>
-                    </div>
+                    <button
+                      onClick={() => openDraftForReview(draft)}
+                      className="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"
+                    >
+                      Review & Verify →
+                    </button>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
-        {activeTab === 'history' && (
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900">Import & Verification Audit History</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Comprehensive log of all CDC email imports, Gemini extraction statuses, and admin decisions.
+      {activeTab === 'published' && (
+        <div className={cardClass}>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            Live Published Internships ({publishedList.length})
+          </h2>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            These postings are currently visible to enrolled students on their dashboard.
+          </p>
+
+          {loading ? (
+            <p className="py-10 text-center text-gray-500">
+              Loading published listings...
             </p>
-
-            {loading ? (
-              <p className="py-10 text-center text-gray-500">Loading audit history...</p>
-            ) : historyList.length === 0 ? (
-              <p className="py-12 text-center text-gray-500">No import history found.</p>
-            ) : (
-              <div className="mt-6 divide-y divide-gray-100">
-                {historyList.map((entry) => (
-                  <div key={entry.id} className="py-4">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-gray-900 text-sm">
-                        #{entry.id}: {entry.email_subject}
+          ) : publishedList.length === 0 ? (
+            <p className="py-12 text-center text-gray-500 dark:text-gray-400">
+              No active published internships.
+            </p>
+          ) : (
+            <div className="mt-6 space-y-4">
+              {publishedList.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 p-5 dark:border-slate-700"
+                >
+                  <div>
+                    <h4 className="text-base font-bold text-gray-900 dark:text-white">
+                      {item.position}
+                    </h4>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                      {item.company_name} • {item.location} • {item.employment_type}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Deadline:{' '}
+                      <span className="font-semibold">
+                        {item.application_deadline || 'Open'}
                       </span>
+                    </p>
+                  </div>
 
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      to={`/internships/${item.id}`}
+                      className="rounded-lg border border-blue-600 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
+                    >
+                      View Public
+                    </Link>
+
+                    <button
+                      onClick={() => handleToggleStatus(item)}
+                      className="rounded-lg border border-amber-500 px-3 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-slate-800"
+                    >
+                      Mark as Closed
+                    </button>
+
+                    <button
+                      onClick={() => handleDeleteInternship(item.id)}
+                      className="rounded-lg border border-red-500 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-slate-800"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'closed' && (
+        <div className={cardClass}>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            Closed & Expired Internships ({closedList.length})
+          </h2>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Notices whose application deadline has expired or were manually marked closed.
+          </p>
+
+          {loading ? (
+            <p className="py-10 text-center text-gray-500">
+              Loading closed listings...
+            </p>
+          ) : closedList.length === 0 ? (
+            <p className="py-12 text-center text-gray-500 dark:text-gray-400">
+              No closed internships in archive.
+            </p>
+          ) : (
+            <div className="mt-6 space-y-4">
+              {closedList.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-5 dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
+                        Closed
+                      </span>
+                      <h4 className="text-base font-bold text-gray-800 dark:text-white">
+                        {item.position}
+                      </h4>
+                    </div>
+                    <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                      {item.company_name} • Deadline: {item.application_deadline || 'Passed'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleToggleStatus(item)}
+                      className="rounded-lg border border-green-600 px-3 py-1.5 text-xs font-semibold text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-slate-700"
+                    >
+                      Re-open
+                    </button>
+
+                    <button
+                      onClick={() => handleDeleteInternship(item.id)}
+                      className="rounded-lg border border-red-500 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-slate-700"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'history' && (
+        <div className={cardClass}>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            Import & Verification Audit History
+          </h2>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Comprehensive log of all CDC email imports, AI extraction statuses, and admin decisions.
+          </p>
+
+          {loading ? (
+            <p className="py-10 text-center text-gray-500">
+              Loading audit history...
+            </p>
+          ) : historyList.length === 0 ? (
+            <p className="py-12 text-center text-gray-500 dark:text-gray-400">
+              No import history found.
+            </p>
+          ) : (
+            <div className="mt-6 divide-y divide-gray-100 dark:divide-slate-700">
+              {historyList.map((entry) => (
+                <div key={entry.id} className="py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-gray-900 dark:text-white">
+                      #{entry.id}: {entry.email_subject}
+                    </span>
+
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
                         entry.import_status === 'approved'
                           ? 'bg-green-100 text-green-800'
                           : entry.import_status === 'rejected'
                           ? 'bg-red-100 text-red-800'
                           : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {entry.import_status}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-gray-500 mt-1">
-                      Sender: {entry.sender_email || 'CDC Direct'} • Imported on {new Date(entry.created_at).toLocaleString()}
-                    </p>
-
-                    {entry.rejection_reason && (
-                      <p className="text-xs text-red-600 mt-1">
-                        Reason for rejection: {entry.rejection_reason}
-                      </p>
-                    )}
+                      }`}
+                    >
+                      {entry.import_status}
+                    </span>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </main>
+
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Sender: {entry.sender_email || 'CDC Direct'} • Imported on {new Date(entry.created_at).toLocaleString()}
+                  </p>
+
+                  {entry.rejection_reason && (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      Reason for rejection: {entry.rejection_reason}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {selectedDraft && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
-          <div className="relative my-8 w-full max-w-5xl rounded-2xl bg-white p-6 shadow-2xl max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between border-b pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4">
+          <div className="relative my-8 flex max-h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
+
+            <div className="flex items-center justify-between border-b border-gray-200 pb-4 dark:border-slate-700">
               <div>
-                <h3 className="text-xl font-bold text-gray-900">
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                   Verify & Edit Notice Draft #{selectedDraft.id}
                 </h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  Extraction Engine: <span className="font-semibold">{selectedDraft.extraction_status}</span>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Extraction Engine:{' '}
+                  <span className="font-semibold">
+                    {selectedDraft.extraction_status}
+                  </span>
                 </p>
               </div>
 
               <button
                 onClick={() => setSelectedDraft(null)}
-                className="text-gray-400 hover:text-gray-600 text-2xl font-bold"
+                className="text-2xl font-bold text-gray-400 hover:text-gray-600 dark:hover:text-white"
               >
                 ×
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2 overflow-y-auto pr-2 flex-1">
-              <div className="rounded-xl bg-slate-50 p-4 border border-slate-200">
-                <h4 className="text-xs font-bold uppercase text-slate-500 tracking-wider">
+            <div className="mt-4 grid flex-1 grid-cols-1 gap-6 overflow-y-auto pr-2 md:grid-cols-2">
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
                   Original CDC Email Notice
                 </h4>
 
-                <div className="mt-3 text-xs space-y-2">
-                  <p><strong>Subject:</strong> {selectedDraft.email_subject}</p>
-                  <p><strong>Sender:</strong> {selectedDraft.sender_email || 'Unspecified'}</p>
+                <div className="mt-3 space-y-2 text-xs text-gray-700 dark:text-gray-300">
+                  <p>
+                    <strong>Subject:</strong> {selectedDraft.email_subject}
+                  </p>
+                  <p>
+                    <strong>Sender:</strong> {selectedDraft.sender_email || 'Unspecified'}
+                  </p>
 
                   {selectedDraft.source_link && (
                     <p>
                       <strong>Source:</strong>{' '}
-                      <a href={selectedDraft.source_link} target="_blank" rel="noreferrer" className="text-blue-600 underline">
+                      <a
+                        href={selectedDraft.source_link}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="break-all text-blue-600 underline"
+                      >
                         {selectedDraft.source_link}
                       </a>
                     </p>
@@ -772,81 +892,108 @@ function AdminInternships() {
                 </div>
 
                 <div className="mt-4">
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">
                     Raw Message Body
                   </label>
-                  <pre className="h-96 overflow-y-auto rounded-lg border bg-white p-3 font-mono text-xs whitespace-pre-wrap text-gray-700">
+                  <pre className="h-96 overflow-y-auto whitespace-pre-wrap rounded-lg border border-gray-200 bg-white p-3 font-mono text-xs text-gray-700 dark:border-slate-600 dark:bg-slate-900 dark:text-gray-300">
                     {selectedDraft.original_email_content}
                   </pre>
                 </div>
               </div>
 
               <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase text-blue-700 tracking-wider">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
                   Extracted Structured Information (Editable)
                 </h4>
 
                 {selectedDraft.extraction_status === 'not_internship' && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-                    <p className="font-bold flex items-center gap-1 text-amber-800">
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                    <p className="flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300">
                       ⚠️ Classified as Non-Internship Notice
                     </p>
-                    <p className="mt-1 text-gray-700">
+                    <p className="mt-1">
                       This notice was classified as not an internship (e.g., permanent full-time vacancy or event).
                       To approve it as an internship, you must review all details and explicitly enable the administrative correction below.
                     </p>
 
-                    <label className="mt-2.5 flex items-center gap-2 font-semibold text-amber-900 cursor-pointer">
+                    <label className="mt-2.5 flex cursor-pointer items-center gap-2 font-semibold">
                       <input
                         type="checkbox"
                         checked={reviewFields.is_internship_correction || false}
-                        onChange={(e) => setReviewFields({ ...reviewFields, is_internship_correction: e.target.checked })}
+                        onChange={(e) =>
+                          setReviewFields({
+                            ...reviewFields,
+                            is_internship_correction: e.target.checked,
+                          })
+                        }
                         className="rounded text-blue-600 focus:ring-blue-500"
                       />
-                      <span>Confirm administrative correction: Approve as an internship</span>
+                      <span>
+                        Confirm administrative correction: Approve as an internship
+                      </span>
                     </label>
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700">Company Name *</label>
+                    <label className={labelClass}>Company Name *</label>
                     <input
                       type="text"
                       value={reviewFields.company_name}
-                      onChange={(e) => setReviewFields({ ...reviewFields, company_name: e.target.value })}
-                      className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                      onChange={(e) =>
+                        setReviewFields({
+                          ...reviewFields,
+                          company_name: e.target.value,
+                        })
+                      }
+                      className={inputClass}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700">Position Title *</label>
+                    <label className={labelClass}>Position Title *</label>
                     <input
                       type="text"
                       value={reviewFields.position}
-                      onChange={(e) => setReviewFields({ ...reviewFields, position: e.target.value })}
-                      className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                      onChange={(e) =>
+                        setReviewFields({
+                          ...reviewFields,
+                          position: e.target.value,
+                        })
+                      }
+                      className={inputClass}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700">Description *</label>
+                  <label className={labelClass}>Description *</label>
                   <textarea
                     rows={4}
                     value={reviewFields.description}
-                    onChange={(e) => setReviewFields({ ...reviewFields, description: e.target.value })}
-                    className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                    onChange={(e) =>
+                      setReviewFields({
+                        ...reviewFields,
+                        description: e.target.value,
+                      })
+                    }
+                    className={inputClass}
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700">Workplace Type</label>
+                    <label className={labelClass}>Workplace Type</label>
                     <select
                       value={reviewFields.employment_type}
-                      onChange={(e) => setReviewFields({ ...reviewFields, employment_type: e.target.value })}
-                      className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                      onChange={(e) =>
+                        setReviewFields({
+                          ...reviewFields,
+                          employment_type: e.target.value,
+                        })
+                      }
+                      className={inputClass}
                     >
                       <option value="On-site">On-site</option>
                       <option value="Remote">Remote</option>
@@ -857,104 +1004,149 @@ function AdminInternships() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700">Location</label>
+                    <label className={labelClass}>Location</label>
                     <input
                       type="text"
                       value={reviewFields.location}
-                      onChange={(e) => setReviewFields({ ...reviewFields, location: e.target.value })}
-                      className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                      onChange={(e) =>
+                        setReviewFields({
+                          ...reviewFields,
+                          location: e.target.value,
+                        })
+                      }
+                      className={inputClass}
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700">Stipend</label>
+                    <label className={labelClass}>Stipend</label>
                     <input
                       type="text"
                       value={reviewFields.stipend}
-                      onChange={(e) => setReviewFields({ ...reviewFields, stipend: e.target.value })}
+                      onChange={(e) =>
+                        setReviewFields({
+                          ...reviewFields,
+                          stipend: e.target.value,
+                        })
+                      }
                       placeholder="e.g. 15,000 BDT or Unpaid"
-                      className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                      className={inputClass}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700">Application Deadline (YYYY-MM-DD)</label>
+                    <label className={labelClass}>
+                      Application Deadline (YYYY-MM-DD)
+                    </label>
                     <input
                       type="date"
                       value={reviewFields.application_deadline}
-                      onChange={(e) => setReviewFields({ ...reviewFields, application_deadline: e.target.value })}
-                      className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                      onChange={(e) =>
+                        setReviewFields({
+                          ...reviewFields,
+                          application_deadline: e.target.value,
+                        })
+                      }
+                      className={inputClass}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700">Required Skills (Comma separated)</label>
+                  <label className={labelClass}>
+                    Required Skills (Comma separated)
+                  </label>
                   <input
                     type="text"
                     value={reviewFields.required_skills}
-                    onChange={(e) => setReviewFields({ ...reviewFields, required_skills: e.target.value })}
+                    onChange={(e) =>
+                      setReviewFields({
+                        ...reviewFields,
+                        required_skills: e.target.value,
+                      })
+                    }
                     placeholder="Python, React, PostgreSQL"
-                    className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                    className={inputClass}
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700">Application Portal URL</label>
+                    <label className={labelClass}>
+                      Application Portal URL
+                    </label>
                     <input
                       type="url"
                       value={reviewFields.application_url}
-                      onChange={(e) => setReviewFields({ ...reviewFields, application_url: e.target.value })}
+                      onChange={(e) =>
+                        setReviewFields({
+                          ...reviewFields,
+                          application_url: e.target.value,
+                        })
+                      }
                       placeholder="https://..."
-                      className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                      className={inputClass}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700">Contact / HR Email</label>
+                    <label className={labelClass}>
+                      Contact / HR Email
+                    </label>
                     <input
                       type="email"
                       value={reviewFields.application_email}
-                      onChange={(e) => setReviewFields({ ...reviewFields, application_email: e.target.value })}
+                      onChange={(e) =>
+                        setReviewFields({
+                          ...reviewFields,
+                          application_email: e.target.value,
+                        })
+                      }
                       placeholder="hr@company.com"
-                      className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                      className={inputClass}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700">Application Instructions</label>
+                  <label className={labelClass}>
+                    Application Instructions
+                  </label>
                   <textarea
                     rows={2}
                     value={reviewFields.application_instructions}
-                    onChange={(e) => setReviewFields({ ...reviewFields, application_instructions: e.target.value })}
-                    className="mt-1 w-full rounded border p-2 text-xs outline-none focus:border-blue-600"
+                    onChange={(e) =>
+                      setReviewFields({
+                        ...reviewFields,
+                        application_instructions: e.target.value,
+                      })
+                    }
+                    className={inputClass}
                   />
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 border-t pt-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4 dark:border-slate-700">
+              <div className="flex flex-wrap items-center gap-2">
                 {!rejecting ? (
                   <button
                     type="button"
                     onClick={() => setRejecting(true)}
-                    className="rounded-lg border border-red-500 px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
+                    className="rounded-lg border border-red-500 px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
                   >
                     Reject Notice
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="text"
                       placeholder="Reason for rejection..."
                       value={rejectReason}
                       onChange={(e) => setRejectReason(e.target.value)}
-                      className="rounded border p-1.5 text-xs outline-none"
+                      className="rounded-lg border border-gray-300 bg-white p-2 text-xs text-gray-800 outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-gray-200"
                     />
 
                     <button
@@ -968,7 +1160,7 @@ function AdminInternships() {
                     <button
                       type="button"
                       onClick={() => setRejecting(false)}
-                      className="text-xs text-gray-500 underline"
+                      className="text-xs text-gray-500 underline dark:text-gray-400"
                     >
                       Cancel
                     </button>
@@ -976,11 +1168,11 @@ function AdminInternships() {
                 )}
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={handleSaveDraft}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-slate-600 dark:text-gray-300 dark:hover:bg-slate-800"
                 >
                   Save Draft
                 </button>
@@ -994,10 +1186,12 @@ function AdminInternships() {
                 </button>
               </div>
             </div>
+
           </div>
         </div>
       )}
-    </div>
+
+    </main>
   )
 }
 
