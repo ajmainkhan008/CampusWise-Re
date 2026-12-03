@@ -1,3 +1,4 @@
+
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework.views import APIView
@@ -128,7 +129,6 @@ class AdminRegistrationRequestApproveView(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
-            # Check again to prevent duplicate accounts.
             if User.objects.filter(
                 student_id=admin_request.student_id
             ).exists():
@@ -145,7 +145,6 @@ class AdminRegistrationRequestApproveView(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
-            # Create the admin account.
             admin_user = User.objects.create_user(
                 student_id=admin_request.student_id,
                 email=admin_request.email,
@@ -153,15 +152,11 @@ class AdminRegistrationRequestApproveView(APIView):
                 role='admin'
             )
 
-            # The password was already hashed during registration.
-            # Assign the existing hash directly to avoid hashing it twice.
             admin_user.password = admin_request.password_hash
             admin_user.save(update_fields=['password'])
 
-            # Create the associated student profile.
             Student.objects.create(user=admin_user)
 
-            # Mark the request as approved.
             admin_request.status = 'approved'
             admin_request.reviewed_by = request.user
             admin_request.reviewed_at = timezone.now()
@@ -361,14 +356,29 @@ class InternshipAdminStatsView(APIView):
         )
 
         total = Internship.objects.count()
-        published = Internship.objects.filter(status='open').count()
-        closed = Internship.objects.filter(status='closed').count()
+
+        published = Internship.objects.filter(
+            status='open'
+        ).count()
+
+        closed = Internship.objects.filter(
+            status='closed'
+        ).count()
+
         pending_review = InternshipImport.objects.filter(
             import_status='pending'
         ).count()
+
         rejected = InternshipImport.objects.filter(
             import_status='rejected'
         ).count()
+
+        pending_admin_requests = 0
+
+        if request.user.is_superuser:
+            pending_admin_requests = AdminRegistrationRequest.objects.filter(
+                status='pending'
+            ).count()
 
         return Response({
             'total_internships': total,
@@ -376,6 +386,7 @@ class InternshipAdminStatsView(APIView):
             'pending_review': pending_review,
             'closed_internships': closed,
             'rejected_imports': rejected,
+            'pending_admin_requests': pending_admin_requests,
         })
 
 

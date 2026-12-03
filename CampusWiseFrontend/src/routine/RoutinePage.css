@@ -2373,3 +2373,495 @@
     font-size: 8px;
   }
 }
+
+
+/* ============================================
+   CAMPUSWISE - PREMIUM DARK MODE
+   Sapphire Blue + Navy + Cyan
+============================================ */
+
+html.dark .routine-page {
+  --cw-blue: #60a5fa;
+  --cw-ink: #e2e8f0;
+  --cw-muted: #94a3b8;
+  --cw-border: #263b59;
+  --cw-surface: #14243b;
+
+  background: #0b1424;
+  color: #e2e8f0;
+}
+
+/* HEADER */
+
+html.dark .routine-page .cw-topbar {
+  background: #101d31;
+  border-color: #263b59;
+  box-shadow: 0 4px 22px #00000025;
+}
+
+html.dark .routine-page .cw-brand-name strong {
+  color: #60a5fa;
+}
+
+html.dark .routine-page .cw-brand-name span {
+  color: #94a3b8;
+}
+
+html.dark .routine-page .cw-back-button {
+  background: #1b2d47;
+  color: #bfdbfe;
+  border-color: #345477;
+}
+
+html.dark .routine-page .cw-back-button:hover {
+  background: #263e60;
+  border-color: #4d8bd0;
+}
+
+html.dark .routine-page .cw-bell-button {
+  background: #1b2d47;
+  color: #bfdbfe;
+}
+
+html.dark .routine-page .cw-profile-button {
+  border-color: #263b59;
+  color: #e2e8f0;
+}
+
+html.dark .routine-page .cw-avatar {
+  background: #1e3a63;
+  color: #93c5fd;
+}
+
+html.dark .routine-page .cw-profile-text strong {
+  color: #e2e8f0;
+}
+
+html.dark .routine-page .cw-profile-text small,
+html.dark .routine-page .cw-chevron {
+  color: #94a3b8;
+}
+
+/* SELECTOR PANEL */
+
+html.dark .routine-page .cw-selector-panel {
+  background: #14243b;
+  border-color: #263b59;
+  box-shadow: 0 9px 25px #00000020;
+}
+
+html.dark .routine-page .cw-muted-label {
+  color: #8fa6c3;
+}
+
+html.dark .routine-page .cw-selector-summary h3 {
+  color: #e2e8f0;
+}
+
+html.dark .routine-page .cw-selector-summary p {
+  color: #94a3b8;
+}
+
+html.dark .routine-page .cw-summary-dot {
+  color: #526783;
+}
+
+html.dark .routine-page .cw-selector-form label {
+  color: #a9bdd6;
+}
+
+html.dark .routine-page .cw-selector-form select {
+  background: #0d1b2e;
+  color: #e2e8f0;
+  border-color: #345477;
+}
+
+html.dark .routine-page .cw-selector-form select option {
+  background: #14243b;
+  color: #e2e8f0;
+}
+
+html.dark .routine-page .cw-section-icon {
+  background: linear-gradient(145deg, #174b9f, #087eae);
+  color: #ffffff;
+}
+
+/* STATISTICS */
+
+html.dark .routine-page .cw-stat {
+  background: #14243b;
+  border-color: #263b59;
+  box-shadow: 0 8px 22px #00000020;
+}
+
+html.dark .routine-page .cw-stat p {
+  color: #a5b7ce;
+}
+
+html.dark .routine-page .cw-stat h2 {
+  color: #f1f5f9;
+}
+
+html.dark .routine-page .cw-stat h2 small {
+  color: #94a3b8;
+}
+
+html.dark .routine-page .cw-stat > span {
+  color: #8298b5;
+}
+
+html.dark .routine-page .cw-blue-icon {
+  background: #1d3762;
+  color: #7db5ff;
+}
+
+html.dark .routine-page .cw-violet-icon {
+  background: #342653;
+  color: #c4a5ff;
+}
+
+html.dark .routine-page .cw-teal-icon {
+  background: #12483f;
+  color: #5eead4;
+}
+
+html.dark .routine-page .cw-orange-icon {
+  background: #51391e;
+  color: #fbbf72;
+}
+
+/* LIVE STATUS */
+
+html.dark .routine-page .cw-status-panel {
+  background: linear-gradient(110deg, #142b49, #123247);
+  border-color: #285477;
+}
+
+html.dark .routine-page .cw-status-symbol {
+  background: #1d3a5d;
+  color: #7dd3fc;
+}
+
+html.dark .routine-page .cw-status-left h3 {
+  color: #e0f2fe;
+}
+
+html.dark .routine-page .cw-status-left p {
+  color: #a4bed7;
+}
+
+html.dark .routine-page .cw-status-right small {
+  color: #93b8df;
+}
+
+html.dark .routine-page .cw-status-right strong {
+  color: #67c8ff;
+}
+
+/* GENERAL PANELS */
+
+html.dark .routine-page .cw-panel {
+  background: #14243b;
+  border-color: #263b59;
+  box-shadow: 0 12px 30px #00000020;
+}
+
+html.dark .routine-page .cw-today-panel {
+  background: #12233a;
+  border-color: #294568;
+}
+
+html.dark .routine-page .cw-panel-heading h2 {
+  color: #e2e8f0;
+}
+
+html.dark .routine-page .cw-panel-heading p {
+  color: #94a8c2;
+}
+
+html.dark .routine-page .cw-section-overline {
+  color: #60a5fa;
+}
+
+html.dark .routine-page .cw-count-pill {
+  background: #1d3762;
+  color: #93c5fd;
+}
+
+/* CLASS CARDS */
+
+html.dark .routine-page .cw-class-card {
+  background: linear-gradient(145deg, #172e4b, #142940);
+  border-color: #345477;
+  border-left-color: #60a5fa;
+}
+
+html.dark .routine-page .cw-class-card.cw-theory {
+  background: linear-gradient(145deg, #172f50, #142840);
+  border-color: #345b87;
+  border-left-color: #60a5fa;
+}
+
+html.dark .routine-page .cw-class-card.cw-lab {
+  background: linear-gradient(145deg, #123a43, #142f3b);
+  border-color: #28636a;
+  border-left-color: #2dd4bf;
+}
+
+html.dark .routine-page .cw-course-code {
+  color: #93c5fd;
+}
+
+html.dark .routine-page .cw-lab .cw-course-code {
+  color: #5eead4;
+}
+
+html.dark .routine-page .cw-class-type {
+  background: #254773;
+  color: #bfdbfe;
+}
+
+html.dark .routine-page .cw-lab .cw-class-type {
+  background: #15534e;
+  color: #99f6e4;
+}
+
+html.dark .routine-page .cw-class-card h4 {
+  color: #e2e8f0;
+}
+
+html.dark .routine-page .cw-class-meta span {
+  color: #b0c1d7;
+}
+
+html.dark .routine-page .cw-class-building {
+  color: #91a8c3;
+  border-color: #34506d;
+}
+
+/* SEARCH */
+
+html.dark .routine-page .cw-search-wrap input {
+  background: #0d1b2e;
+  border-color: #345477;
+  color: #e2e8f0;
+}
+
+html.dark .routine-page .cw-search-wrap input::placeholder {
+  color: #7188a5;
+}
+
+html.dark .routine-page .cw-search-wrap > span {
+  color: #8ba6c6;
+}
+
+/* LEGEND */
+
+html.dark .routine-page .cw-legend span {
+  color: #a9bdd6;
+}
+
+/* VIEW SWITCH */
+
+html.dark .routine-page .cw-view-switch {
+  background: #0d1b2e;
+}
+
+html.dark .routine-page .cw-view-switch button {
+  color: #9aafca;
+}
+
+html.dark .routine-page .cw-view-switch button.active {
+  background: #24539a;
+  color: #ffffff;
+  box-shadow: 0 3px 10px #00000030;
+}
+
+/* DAY FILTER */
+
+html.dark .routine-page .cw-days button {
+  background: #172a43;
+  border-color: #304968;
+  color: #b5c7dc;
+}
+
+html.dark .routine-page .cw-days button span {
+  background: #263e5d;
+  color: #c2d3e8;
+}
+
+html.dark .routine-page .cw-days button.active {
+  background: #1766c9;
+  border-color: #3189ed;
+  color: #ffffff;
+}
+
+html.dark .routine-page .cw-days button.active span {
+  background: #ffffff25;
+  color: #ffffff;
+}
+
+/* TIMETABLE */
+
+html.dark .routine-page .cw-grid-day {
+  background: linear-gradient(135deg, #174b91, #1679c5);
+  color: #ffffff;
+}
+
+html.dark .routine-page .cw-grid-day.cw-grid-today {
+  background: linear-gradient(135deg, #123d91, #087eaf);
+}
+
+html.dark .routine-page .cw-grid-day.cw-grid-time-label {
+  background: #1b304b;
+  color: #a9bdd6;
+}
+
+html.dark .routine-page .cw-grid-time {
+  background: #172a43;
+  border-color: #304968;
+}
+
+html.dark .routine-page .cw-grid-time strong {
+  color: #dbeafe;
+}
+
+html.dark .routine-page .cw-grid-time span {
+  color: #8fa8c8;
+}
+
+html.dark .routine-page .cw-grid-cell {
+  background: #101f33;
+  border-color: #293f5c;
+}
+
+html.dark .routine-page .cw-grid-cell.cw-highlight-cell {
+  background: #172f50;
+  border-color: #3974b8;
+}
+
+html.dark .routine-page .cw-grid-empty {
+  color: #405875;
+}
+
+/* AGENDA */
+
+html.dark .routine-page .cw-agenda-day {
+  background: #101f33;
+  border-color: #293f5c;
+}
+
+html.dark .routine-page .cw-agenda-heading h3 {
+  color: #e2e8f0;
+}
+
+html.dark .routine-page .cw-agenda-heading span {
+  color: #94a8c2;
+}
+
+html.dark .routine-page .cw-agenda-empty {
+  color: #849bb7;
+}
+
+/* EMPTY STATE */
+
+html.dark .routine-page .cw-empty-state h3 {
+  color: #e2e8f0;
+}
+
+html.dark .routine-page .cw-empty-state p {
+  color: #9aafc8;
+}
+
+html.dark .routine-page .cw-empty-state > span {
+  color: #fbbf24;
+}
+
+/* FOOTER */
+
+html.dark .routine-page .cw-table-footer {
+  border-color: #293f5c;
+}
+
+html.dark .routine-page .cw-table-footer span,
+html.dark .routine-page .cw-footer {
+  color: #849bb7;
+}
+
+html.dark .routine-page .cw-table-footer button {
+  background: #123a38;
+  border-color: #24756a;
+  color: #5eead4;
+}
+
+/* SCROLLBAR */
+
+html.dark .routine-page .cw-grid-scroll {
+  scrollbar-color: #365d88 #14243b;
+}
+
+html.dark .routine-page .cw-grid-scroll::-webkit-scrollbar-track {
+  background: #14243b;
+}
+
+html.dark .routine-page .cw-grid-scroll::-webkit-scrollbar-thumb {
+  background: #365d88;
+}
+
+/* BUTTONS */
+
+html.dark .routine-page .cw-primary-button {
+  background: linear-gradient(110deg, #1758c7, #087fca);
+  color: #ffffff;
+}
+
+html.dark .routine-page .cw-primary-button:hover {
+  background: linear-gradient(110deg, #236fe5, #0799df);
+}
+
+html.dark .routine-page .cw-hero-export {
+  background: #e0f2fe;
+  color: #1248a6;
+}
+
+html.dark .routine-page .cw-hero-export:hover {
+  background: #ffffff;
+}
+
+/* SMOOTH THEME TRANSITION */
+
+.routine-page,
+.routine-page .cw-topbar,
+.routine-page .cw-selector-panel,
+.routine-page .cw-stat,
+.routine-page .cw-status-panel,
+.routine-page .cw-panel,
+.routine-page .cw-class-card,
+.routine-page .cw-grid-cell,
+.routine-page .cw-grid-time,
+.routine-page .cw-agenda-day,
+.routine-page .cw-search-wrap input,
+.routine-page .cw-selector-form select,
+.routine-page .cw-days button,
+.routine-page .cw-view-switch {
+  transition:
+    background-color 0.25s ease,
+    background 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+/* DARK MODE HOVER EFFECTS */
+
+@media (hover: hover) and (pointer: fine) {
+  html.dark .routine-page .cw-stat:hover {
+    border-color: #4779b5;
+    box-shadow: 0 14px 30px #00000045;
+  }
+
+  html.dark .routine-page .cw-class-card:hover {
+    border-color: #5795d6;
+    box-shadow: 0 8px 22px #00000040;
+  }
+}

@@ -1,15 +1,15 @@
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useOutletContext } from 'react-router-dom'
 import api from '../services/api'
 
 function AdminRequests() {
   const navigate = useNavigate()
+  const { admin } = useOutletContext()
 
   const [requests, setRequests] = useState([])
   const [filter, setFilter] = useState('pending')
   const [loading, setLoading] = useState(true)
-  const [checkingAuth, setCheckingAuth] = useState(true)
   const [error, setError] = useState('')
   const [actionLoading, setActionLoading] = useState(null)
 
@@ -17,28 +17,13 @@ function AdminRequests() {
   const [rejectionReason, setRejectionReason] = useState('')
 
   useEffect(() => {
-    checkAdminAccess()
-  }, [])
-
-  const checkAdminAccess = async () => {
-    try {
-      const response = await api.get('/auth/me/')
-
-      if (!response.data.is_superuser) {
-        navigate('/admin', { replace: true })
-        return
-      }
-
-      await fetchRequests()
-    } catch (err) {
-      localStorage.removeItem('access')
-      localStorage.removeItem('refresh')
-      localStorage.removeItem('student_id')
-      navigate('/', { replace: true })
-    } finally {
-      setCheckingAuth(false)
+    if (!admin?.is_superuser) {
+      navigate('/admin', { replace: true })
+      return
     }
-  }
+
+    fetchRequests()
+  }, [admin, navigate])
 
   const fetchRequests = async () => {
     try {
@@ -122,253 +107,238 @@ function AdminRequests() {
 
   const formatDate = (date) => {
     if (!date) return '—'
-
     return new Date(date).toLocaleString()
   }
 
   const getStatusStyle = (status) => {
     switch (status) {
       case 'approved':
-        return 'bg-green-100 text-green-700'
+        return 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'
       case 'rejected':
-        return 'bg-red-100 text-red-700'
+        return 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
       default:
-        return 'bg-yellow-100 text-yellow-700'
+        return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300'
     }
   }
 
-  const handleLogout = () => {
-    localStorage.removeItem('access')
-    localStorage.removeItem('refresh')
-    localStorage.removeItem('student_id')
-    navigate('/')
-  }
-
-  if (checkingAuth) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <p className="text-gray-600">Checking access...</p>
-      </div>
-    )
+  if (!admin?.is_superuser) {
+    return null
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <header className="bg-white border-b px-6 py-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-gray-800">
-            CampusWise Admin
-          </h1>
-          <p className="text-sm text-gray-500">
-            Admin Registration Requests
+    <div className="mx-auto max-w-7xl">
+
+      <div className="mb-6">
+        <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
+          Admin Requests
+        </h2>
+        <p className="mt-1 text-gray-500 dark:text-gray-400">
+          Review and manage admin registration applications.
+        </p>
+      </div>
+
+      {error && (
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+          {error}
+        </div>
+      )}
+
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Pending Requests
+          </p>
+          <p className="mt-2 text-3xl font-bold text-yellow-600">
+            {pendingCount}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate('/admin')}
-            className="px-4 py-2 rounded-lg border text-sm hover:bg-gray-50"
-          >
-            Back to Dashboard
-          </button>
-
-          <button
-            onClick={handleLogout}
-            className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm hover:bg-red-700"
-          >
-            Logout
-          </button>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto p-6">
-        <div className="mb-6">
-          <h2 className="text-2xl font-bold text-gray-800">
-            Admin Requests
-          </h2>
-          <p className="text-gray-500 mt-1">
-            Review and manage admin registration applications.
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Approved Requests
+          </p>
+          <p className="mt-2 text-3xl font-bold text-green-600">
+            {approvedCount}
           </p>
         </div>
 
-        {/* Statistics */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <div className="bg-white rounded-xl p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Pending Requests</p>
-            <p className="text-3xl font-bold text-yellow-600 mt-2">
-              {pendingCount}
-            </p>
-          </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Rejected Requests
+          </p>
+          <p className="mt-2 text-3xl font-bold text-red-600">
+            {rejectedCount}
+          </p>
+        </div>
 
-          <div className="bg-white rounded-xl p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Approved Requests</p>
-            <p className="text-3xl font-bold text-green-600 mt-2">
-              {approvedCount}
-            </p>
-          </div>
+      </div>
 
-          <div className="bg-white rounded-xl p-5 shadow-sm">
-            <p className="text-sm text-gray-500">Rejected Requests</p>
-            <p className="text-3xl font-bold text-red-600 mt-2">
-              {rejectedCount}
-            </p>
+      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+
+        <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-white">
+            Registration Applications
+          </h3>
+
+          <div className="flex flex-wrap items-center gap-2">
+
+            <select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            >
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="all">All Requests</option>
+            </select>
+
+            <button
+              onClick={fetchRequests}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white transition hover:bg-blue-700"
+            >
+              Refresh
+            </button>
+
           </div>
         </div>
 
-        {/* Requests */}
-        <div className="bg-white rounded-xl shadow-sm p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-            <h3 className="text-lg font-semibold text-gray-800">
-              Registration Applications
-            </h3>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="border rounded-lg px-3 py-2 text-sm"
-              >
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-                <option value="all">All Requests</option>
-              </select>
-
-              <button
-                onClick={fetchRequests}
-                className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm hover:bg-blue-700"
-              >
-                Refresh
-              </button>
-            </div>
+        {loading ? (
+          <div className="py-12 text-center text-gray-500 dark:text-gray-400">
+            Loading requests...
           </div>
+        ) : filteredRequests.length === 0 ? (
+          <div className="py-12 text-center">
+            <p className="font-medium text-gray-600 dark:text-gray-300">
+              No requests found.
+            </p>
+            <p className="mt-1 text-sm text-gray-400">
+              There are no applications under this filter.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
 
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm">
-              {error}
-            </div>
-          )}
+            <table className="w-full text-left text-sm">
 
-          {loading ? (
-            <div className="text-center py-12 text-gray-500">
-              Loading requests...
-            </div>
-          ) : filteredRequests.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-gray-600 font-medium">
-                No requests found.
-              </p>
-              <p className="text-sm text-gray-400 mt-1">
-                There are no applications under this filter.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-gray-50 text-gray-600">
-                  <tr>
-                    <th className="px-4 py-3">Student ID</th>
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-4 py-3">Submitted</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Review Details</th>
-                    <th className="px-4 py-3">Actions</th>
-                  </tr>
-                </thead>
+              <thead className="bg-gray-50 text-gray-600 dark:bg-slate-800 dark:text-gray-300">
+                <tr>
+                  <th className="px-4 py-3">Student ID</th>
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Submitted</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Review Details</th>
+                  <th className="px-4 py-3">Actions</th>
+                </tr>
+              </thead>
 
-                <tbody className="divide-y">
-                  {filteredRequests.map((request) => (
-                    <tr key={request.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-4 font-medium text-gray-800">
-                        {request.student_id}
-                      </td>
+              <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
 
-                      <td className="px-4 py-4 text-gray-600">
-                        {request.email}
-                      </td>
+                {filteredRequests.map((request) => (
+                  <tr
+                    key={request.id}
+                    className="hover:bg-gray-50 dark:hover:bg-slate-800/60"
+                  >
 
-                      <td className="px-4 py-4 text-gray-600 whitespace-nowrap">
-                        {formatDate(request.created_at)}
-                      </td>
+                    <td className="px-4 py-4 font-medium text-gray-800 dark:text-gray-200">
+                      {request.student_id}
+                    </td>
 
-                      <td className="px-4 py-4">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${getStatusStyle(request.status)}`}
-                        >
-                          {request.status}
+                    <td className="px-4 py-4 text-gray-600 dark:text-gray-300">
+                      {request.email}
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-4 text-gray-600 dark:text-gray-300">
+                      {formatDate(request.created_at)}
+                    </td>
+
+                    <td className="px-4 py-4">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${getStatusStyle(request.status)}`}
+                      >
+                        {request.status}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-4 text-gray-500 dark:text-gray-400">
+                      {request.rejection_reason && (
+                        <p>
+                          Reason: {request.rejection_reason}
+                        </p>
+                      )}
+
+                      {request.reviewed_at && (
+                        <p className="mt-1 text-xs">
+                          Reviewed: {formatDate(request.reviewed_at)}
+                        </p>
+                      )}
+
+                      {!request.rejection_reason && !request.reviewed_at && '—'}
+                    </td>
+
+                    <td className="px-4 py-4">
+
+                      {request.status === 'pending' ? (
+                        <div className="flex flex-wrap gap-2">
+
+                          <button
+                            onClick={() => handleApprove(request.id)}
+                            disabled={actionLoading !== null}
+                            className="rounded-lg bg-green-600 px-3 py-1.5 text-xs text-white transition hover:bg-green-700 disabled:opacity-50"
+                          >
+                            {actionLoading === request.id
+                              ? 'Please wait...'
+                              : 'Approve'}
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setRejectingRequest(request)
+                              setRejectionReason('')
+                            }}
+                            disabled={actionLoading !== null}
+                            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs text-white transition hover:bg-red-700 disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-400">
+                          No actions available
                         </span>
-                      </td>
+                      )}
 
-                      <td className="px-4 py-4 text-gray-500">
-                        {request.rejection_reason && (
-                          <p>
-                            Reason: {request.rejection_reason}
-                          </p>
-                        )}
+                    </td>
 
-                        {request.reviewed_at && (
-                          <p className="text-xs mt-1">
-                            Reviewed: {formatDate(request.reviewed_at)}
-                          </p>
-                        )}
+                  </tr>
+                ))}
 
-                        {!request.rejection_reason && !request.reviewed_at && '—'}
-                      </td>
+              </tbody>
+            </table>
 
-                      <td className="px-4 py-4">
-                        {request.status === 'pending' ? (
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              onClick={() => handleApprove(request.id)}
-                              disabled={actionLoading !== null}
-                              className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs hover:bg-green-700 disabled:opacity-50"
-                            >
-                              {actionLoading === request.id
-                                ? 'Please wait...'
-                                : 'Approve'}
-                            </button>
+          </div>
+        )}
 
-                            <button
-                              onClick={() => {
-                                setRejectingRequest(request)
-                                setRejectionReason('')
-                              }}
-                              disabled={actionLoading !== null}
-                              className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs hover:bg-red-700 disabled:opacity-50"
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-gray-400 text-xs">
-                            No actions available
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </main>
+      </div>
 
-      {/* Reject Request Modal */}
       {rejectingRequest && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
-            <h3 className="text-lg font-bold text-gray-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900">
+
+            <h3 className="text-lg font-bold text-gray-800 dark:text-white">
               Reject Admin Request
             </h3>
 
-            <p className="text-sm text-gray-500 mt-2">
+            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
               You are rejecting the application from{' '}
               <strong>{rejectingRequest.email}</strong>.
             </p>
 
-            <label className="block text-sm font-medium text-gray-700 mt-5 mb-2">
+            <label className="mb-2 mt-5 block text-sm font-medium text-gray-700 dark:text-gray-300">
               Rejection Reason (Optional)
             </label>
 
@@ -377,14 +347,15 @@ function AdminRequests() {
               onChange={(e) => setRejectionReason(e.target.value)}
               rows={4}
               placeholder="Enter a reason for rejecting this application..."
-              className="w-full border rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
 
-            <div className="flex justify-end gap-3 mt-5">
+            <div className="mt-5 flex justify-end gap-3">
+
               <button
                 onClick={() => setRejectingRequest(null)}
                 disabled={actionLoading !== null}
-                className="px-4 py-2 rounded-lg border text-sm hover:bg-gray-50"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-slate-700 dark:text-gray-300 dark:hover:bg-slate-800"
               >
                 Cancel
               </button>
@@ -392,16 +363,19 @@ function AdminRequests() {
               <button
                 onClick={handleReject}
                 disabled={actionLoading !== null}
-                className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm hover:bg-red-700 disabled:opacity-50"
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm text-white transition hover:bg-red-700 disabled:opacity-50"
               >
                 {actionLoading === rejectingRequest.id
                   ? 'Rejecting...'
                   : 'Confirm Rejection'}
               </button>
+
             </div>
+
           </div>
         </div>
       )}
+
     </div>
   )
 }

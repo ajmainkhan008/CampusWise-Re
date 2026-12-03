@@ -401,3 +401,157 @@
     box-shadow: none !important;
   }
 }
+
+
+/* ============================================
+   CAMPUSWISE - DARK MODE MOTION ADJUSTMENTS
+============================================ */
+
+/* DARK BACKGROUND */
+
+html.dark .routine-page {
+  background:
+    radial-gradient(
+      circle at 8% 12%,
+      #142b4b 0,
+      transparent 35%
+    ),
+    radial-gradient(
+      circle at 95% 28%,
+      #10344a 0,
+      transparent 32%
+    ),
+    #0b1424;
+}
+
+/* DARK HEADER */
+
+html.dark .routine-page .cw-topbar {
+  background: rgba(16, 29, 49, 0.96);
+  border-bottom-color: #263b59;
+  box-shadow: 0 4px 22px #00000035;
+}
+
+/* DARK HERO */
+
+html.dark .routine-page .cw-hero {
+  background: linear-gradient(
+    112deg,
+    #061a45 0%,
+    #103778 33%,
+    #1255a8 68%,
+    #087a9e 100%
+  );
+
+  background-size: 220% 220%;
+  box-shadow: 0 22px 44px #00000045;
+}
+
+html.dark .routine-page .cw-hero::after {
+  background: radial-gradient(
+    circle,
+    #20c9ff30,
+    transparent 68%
+  );
+}
+
+/* DARK PANELS */
+
+html.dark .routine-page .cw-selector-panel,
+html.dark .routine-page .cw-stat,
+html.dark .routine-page .cw-panel {
+  box-shadow: 0 12px 30px #00000025;
+}
+
+/* DARK STATUS */
+
+html.dark .routine-page .cw-status-panel {
+  background: linear-gradient(
+    105deg,
+    #142b49,
+    #123247
+  );
+  border-color: #285477;
+}
+
+/* DARK TIMETABLE */
+
+html.dark .routine-page .cw-grid-day {
+  background: linear-gradient(
+    145deg,
+    #174b91,
+    #1679c5
+  );
+}
+
+html.dark .routine-page .cw-grid-day.cw-grid-today {
+  background: linear-gradient(
+    145deg,
+    #123d91,
+    #087eaf
+  );
+}
+
+/* DARK CLASS CARDS */
+
+html.dark .routine-page .cw-class-card.cw-theory {
+  background: linear-gradient(
+    145deg,
+    #172f50,
+    #142840
+  );
+  border-color: #345b87;
+  border-left-color: #60a5fa;
+}
+
+html.dark .routine-page .cw-class-card.cw-lab {
+  background: linear-gradient(
+    145deg,
+    #123a43,
+    #142f3b
+  );
+  border-color: #28636a;
+  border-left-color: #2dd4bf;
+}
+
+/* DARK ACTIVE BUTTONS */
+
+html.dark .routine-page .cw-view-switch button.active,
+html.dark .routine-page .cw-days button.active {
+  background: linear-gradient(
+    110deg,
+    #1758c7,
+    #087fca
+  );
+  color: #ffffff;
+  border-color: #3189ed;
+}
+
+/* DARK HOVER EFFECTS */
+
+@media (hover: hover) and (pointer: fine) {
+  html.dark .routine-page .cw-stat:hover {
+    box-shadow: 0 14px 30px #00000045;
+  }
+
+  html.dark .routine-page .cw-class-card:hover {
+    box-shadow: 0 8px 22px #00000040;
+  }
+
+  html.dark .routine-page .cw-primary-button:hover,
+  html.dark .routine-page .cw-hero-export:hover {
+    box-shadow: 0 8px 22px #00000040;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  html.dark .routine-page,
+  html.dark .routine-page *,
+  html.dark .routine-page *::before,
+  html.dark .routine-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

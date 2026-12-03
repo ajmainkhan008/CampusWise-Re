@@ -1,4 +1,6 @@
 
+import re
+
 from sentence_transformers import SentenceTransformer
 from pypdf import PdfReader
 
@@ -19,28 +21,78 @@ def get_embedding_model():
     return _embedding_model
 
 
-def split_text(text, chunk_size=1000, overlap=150):
+def split_text(text, chunk_size=1200, overlap=200):
+    """
+    Split text into sentence-aware chunks.
+
+    Tries to keep sentences together instead of cutting
+    text at arbitrary character positions.
+    """
+
+    text = re.sub(r'\s+', ' ', text).strip()
+
+    if not text:
+        return []
+
+    sentences = re.split(
+        r'(?<=[.!?।])\s+',
+        text
+    )
+
     chunks = []
-    start = 0
+    current_chunk = []
 
-    while start < len(text):
-        end = min(start + chunk_size, len(text))
+    for sentence in sentences:
+        sentence = sentence.strip()
 
-        if end < len(text):
-            boundary = text.rfind(' ', start, end)
+        if not sentence:
+            continue
 
-            if boundary > start:
-                end = boundary
+        current_text = ' '.join(current_chunk)
 
-        chunk = text[start:end].strip()
+        # Add sentence if it fits in the current chunk.
+        if (
+            not current_chunk
+            or len(current_text) + len(sentence) + 1 <= chunk_size
+        ):
+            current_chunk.append(sentence)
+            continue
 
-        if chunk:
-            chunks.append(chunk)
+        # Save the current chunk.
+        completed_chunk = ' '.join(current_chunk).strip()
 
-        if end >= len(text):
-            break
+        if completed_chunk:
+            chunks.append(completed_chunk)
 
-        start = end - overlap
+        # Keep some previous sentences for context.
+        overlap_sentences = []
+        overlap_length = 0
+
+        for previous_sentence in reversed(current_chunk):
+            if overlap_length + len(previous_sentence) > overlap:
+                break
+
+            overlap_sentences.insert(0, previous_sentence)
+            overlap_length += len(previous_sentence)
+
+        current_chunk = overlap_sentences + [sentence]
+
+        # Handle a single sentence longer than the chunk size.
+        if len(sentence) > chunk_size:
+            current_chunk = []
+
+            for start in range(0, len(sentence), chunk_size - overlap):
+                part = sentence[start:start + chunk_size]
+
+                if part.strip():
+                    chunks.append(part.strip())
+
+    # Save the remaining text.
+    if current_chunk:
+        final_chunk = ' '.join(current_chunk).strip()
+
+        if final_chunk:
+            chunks.append(final_chunk)
 
     return chunks
 
@@ -58,6 +110,7 @@ def process_document(document):
 
             for page_number, page in enumerate(reader.pages, start=1):
                 page_text = page.extract_text() or ''
+
                 page_chunks = split_text(page_text)
 
                 for chunk in page_chunks:
@@ -67,7 +120,9 @@ def process_document(document):
                     })
 
         if not all_chunks:
-            raise ValueError('No extractable text found in this PDF.')
+            raise ValueError(
+                'No extractable text found in this PDF.'
+            )
 
         model = get_embedding_model()
 
@@ -84,7 +139,9 @@ def process_document(document):
             normalize_embeddings=True,
         )
 
-        DocumentChunk.objects.filter(document=document).delete()
+        DocumentChunk.objects.filter(
+            document=document
+        ).delete()
 
         chunk_objects = []
 
@@ -103,12 +160,16 @@ def process_document(document):
 
         document.status = 'completed'
         document.error_message = ''
-        document.save(update_fields=['status', 'error_message'])
+        document.save(
+            update_fields=['status', 'error_message']
+        )
 
         return len(chunk_objects)
 
     except Exception as error:
         document.status = 'failed'
         document.error_message = str(error)
-        document.save(update_fields=['status', 'error_message'])
+        document.save(
+            update_fields=['status', 'error_message']
+        )
         raise
