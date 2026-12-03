@@ -1,62 +1,37 @@
 
-export const routineData = [
-  {
-    id: 1,
-    courseCode: "SE333",
-    courseName: "Artificial Intelligence",
-    faculty: "CP",
-    day: "Wednesday",
-    startTime: "08:30",
-    endTime: "10:00",
-    room: "1504",
-    building: "Knowledge Tower",
-    section: "B",
-    labSection: null,
-    type: "Theory",
-  },
-  {
-    id: 2,
-    courseCode: "SE332",
-    courseName: "Information System Security",
-    faculty: "IAT",
-    day: "Wednesday",
-    startTime: "11:30",
-    endTime: "13:00",
-    room: "1415B",
-    building: "Knowledge Tower",
-    section: "B",
-    labSection: null,
-    type: "Theory",
-  },
-  {
-    id: 3,
-    courseCode: "SE331",
-    courseName: "Software Engineering Design",
-    faculty: "RUA",
-    day: "Sunday",
-    startTime: "14:30",
-    endTime: "16:00",
-    room: "ONLINE",
-    building: "Online",
-    section: "B",
-    labSection: "B2",
-    type: "Lab",
-  },
-  {
-    id: 4,
-    courseCode: "SE334",
-    courseName: "Artificial Intelligence Lab",
-    faculty: "CP",
-    day: "Saturday",
-    startTime: "13:00",
-    endTime: "14:30",
-    room: "710",
-    building: "Knowledge Tower",
-    section: "B",
-    labSection: "B2",
-    type: "Lab",
-  },
-];
+import scrapedRoutine from "../data/routine_all.json";
+
+// Convert Excel routine records into CampusWise format
+export const routineData = scrapedRoutine
+  .filter((item) => item.section && item.course_code)
+  .map((item, index) => {
+    const isLab = Boolean(item.lab_group);
+
+    const room = String(item.room || "TBA");
+
+    let building = "Not specified";
+
+    if (room.toLowerCase().includes("annex")) {
+      building = "Annex";
+    } else if (room.toLowerCase().includes("online")) {
+      building = "Online";
+    }
+
+    return {
+      id: index + 1,
+      courseCode: item.course_code,
+      courseName: item.course_code,
+      faculty: item.faculty || "TBA",
+      day: item.day,
+      startTime: item.start_time,
+      endTime: item.end_time,
+      room: room,
+      building: building,
+      section: item.section,
+      labSection: item.lab_group || null,
+      type: isLab ? "Lab" : "Theory",
+    };
+  });
 
 // Weekly class days
 export const days = [
@@ -69,23 +44,32 @@ export const days = [
   "Friday",
 ];
 
-// 16 Sections: A to P
+// Extract actual batch-sections from Excel
 export const sections = [
-  "A", "B", "C", "D",
-  "E", "F", "G", "H",
-  "I", "J", "K", "L",
-  "M", "N", "O", "P",
-];
+  ...new Set(routineData.map((item) => item.section)),
+].sort((a, b) =>
+  a.localeCompare(b, undefined, { numeric: true })
+);
 
-// Exactly 2 lab groups per section
+// Extract real lab groups for each section
 export const labSections = Object.fromEntries(
   sections.map((section) => [
     section,
-    [`${section}1`, `${section}2`],
+    [
+      ...new Set(
+        routineData
+          .filter(
+            (item) =>
+              item.section === section &&
+              item.labSection
+          )
+          .map((item) => item.labSection)
+      ),
+    ].sort(),
   ])
 );
 
-// Filter routine by section and lab group
+// Filter by selected batch-section and lab group
 export const getStudentRoutine = (
   selectedSection,
   selectedLab
