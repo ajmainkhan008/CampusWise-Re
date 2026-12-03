@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import api from '../services/api'
+import CampusWiseLogo from '../components/CampusWiseLogo'
 
 function InternshipDetail() {
   const { id } = useParams()
@@ -92,8 +93,8 @@ function InternshipDetail() {
         <Link to="/internships" className="text-sm font-semibold text-blue-700 hover:underline">
           ← Back to All Internships
         </Link>
-        <Link to="/dashboard" className="text-sm font-medium text-gray-600 hover:text-gray-800">
-          CampusWise Dashboard
+        <Link to="/dashboard" className="hover:opacity-90">
+          <CampusWiseLogo size="sm" showTagline={false} />
         </Link>
       </nav>
 

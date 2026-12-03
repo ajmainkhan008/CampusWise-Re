@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import api from '../services/api'
+import CampusWiseLogo from '../components/CampusWiseLogo'
 import ThemeToggle from '../components/ThemeToggle'
 
 function Chatbot({ guestMode = false }) {
@@ -589,8 +590,8 @@ function Chatbot({ guestMode = false }) {
           </button>
 
           <div>
-            <h1 className="text-lg font-bold tracking-wide text-slate-900 dark:text-white">
-              CampusWise
+            <h1>
+              <CampusWiseLogo size="sm" showTagline={false} />
             </h1>
 
             <p className="text-xs text-slate-500 dark:text-slate-400">

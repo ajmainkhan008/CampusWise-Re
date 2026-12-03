@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import api from '../services/api'
+import CampusWiseLogo from '../components/CampusWiseLogo'
 import ThemeToggle from '../components/ThemeToggle'
 
 function AdminLayout() {
@@ -108,8 +109,9 @@ function AdminLayout() {
 
       <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/90 sm:px-6">
 
-        <h1 className="text-xl font-bold tracking-tight">
-          CampusWise <span className="text-blue-600 dark:text-cyan-400">Admin</span>
+        <h1 className="flex items-center gap-3 text-xl font-bold tracking-tight">
+          <CampusWiseLogo size="sm" showTagline={false} />
+          <span className="text-blue-600 dark:text-cyan-400">Admin</span>
         </h1>
 
         <div className="flex items-center gap-2 sm:gap-3">

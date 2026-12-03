@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
+import CampusWiseLogo from '../components/CampusWiseLogo'
 import ThemeToggle from '../components/ThemeToggle'
 
 function Profile() {
@@ -147,19 +148,10 @@ function Profile() {
 
           <div className="flex min-w-0 items-center gap-3">
 
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-950 via-blue-700 to-sky-400 text-sm font-black text-white shadow-lg shadow-blue-200 dark:shadow-none">
-              CW
-            </div>
-
-            <div className="min-w-0">
-              <h2 className="m-0 text-lg font-extrabold tracking-tight text-blue-700 dark:text-cyan-400 sm:text-xl">
-                CampusWise
-              </h2>
-
-              <span className="block text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500 dark:text-slate-400 sm:text-xs">
-                Edit Profile
-              </span>
-            </div>
+            <CampusWiseLogo size="sm" showTagline={false} />
+            <span className="block text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500 dark:text-slate-400 sm:text-xs">
+              Edit Profile
+            </span>
 
           </div>
 

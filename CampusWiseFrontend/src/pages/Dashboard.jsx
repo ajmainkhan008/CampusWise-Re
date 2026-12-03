@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../services/api'
+import CampusWiseLogo from '../components/CampusWiseLogo'
 import ThemeToggle from '../components/ThemeToggle'
 
 function Dashboard() {
@@ -98,8 +99,8 @@ function Dashboard() {
 
       <nav className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-5 shadow-sm transition-colors md:px-10 dark:border-slate-700/70 dark:bg-[#111c30]">
 
-        <h1 className="text-2xl font-bold text-blue-700 dark:text-cyan-400">
-          CampusWise
+        <h1 className="shrink-0">
+          <CampusWiseLogo size="sm" showTagline={false} />
         </h1>
 
         <div className="flex flex-wrap items-center gap-3">

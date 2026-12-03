@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../services/api'
+import CampusWiseLogo from '../components/CampusWiseLogo'
 
 function Register() {
   const navigate = useNavigate()
@@ -59,8 +60,8 @@ function Register() {
       <div className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-xl">
 
         <div className="mb-7 text-center">
-          <h1 className="text-3xl font-bold text-blue-700">
-            CampusWise
+          <h1 className="flex justify-center">
+            <CampusWiseLogo size="md" showTagline={false} />
           </h1>
           <p className="mt-2 text-gray-500">
             Create your student account.

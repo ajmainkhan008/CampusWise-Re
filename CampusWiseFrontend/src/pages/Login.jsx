@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../services/api'
+import CampusWiseLogo from '../components/CampusWiseLogo'
 import ThemeToggle from '../components/ThemeToggle'
 
 function Login() {
@@ -115,8 +116,8 @@ function Login() {
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl transition-colors dark:bg-slate-900 dark:shadow-black/30">
 
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-blue-700 dark:text-cyan-400">
-            CampusWise
+          <h1 className="flex justify-center">
+            <CampusWiseLogo size="md" showTagline={false} />
           </h1>
 
           <p className="mt-2 text-gray-500 dark:text-slate-400">

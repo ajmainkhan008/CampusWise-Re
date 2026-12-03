@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../services/api'
+import CampusWiseLogo from '../components/CampusWiseLogo'
 
 function Internships() {
   const navigate = useNavigate()
@@ -111,8 +112,8 @@ function Internships() {
       {/* Top Navbar */}
       <nav className="flex flex-wrap items-center justify-between gap-4 bg-white px-6 py-4 shadow-sm md:px-10">
         <div className="flex items-center gap-3">
-          <Link to="/dashboard" className="text-2xl font-bold text-blue-700 hover:opacity-90">
-            CampusWise
+          <Link to="/dashboard" className="hover:opacity-90">
+            <CampusWiseLogo size="sm" showTagline={false} />
           </Link>
           <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
             Internship Portal

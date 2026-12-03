@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import CampusWiseLogo from "../components/CampusWiseLogo";
 
 import {
   days,
@@ -271,14 +272,7 @@ export default function RoutinePage() {
         <div className="cw-topbar-inner">
 
           <div className="cw-brand">
-            <div className="cw-brand-icon">
-              C
-            </div>
-
-            <div className="cw-brand-name">
-              <strong>CampusWise</strong>
-              <span>Routine Portal</span>
-            </div>
+            <CampusWiseLogo size="sm" showTagline={false} />
           </div>
 
           <div className="cw-top-actions">
