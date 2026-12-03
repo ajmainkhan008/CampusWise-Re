@@ -42,17 +42,6 @@ const formatTime = (time) => {
   return `${hour}:${String(minutes).padStart(2, "0")} ${period}`;
 };
 
-const getToday = () => {
-  return new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-  });
-};
-
-const getCurrentMinutes = () => {
-  const now = new Date();
-  return now.getHours() * 60 + now.getMinutes();
-};
-
 // =====================================
 // CLASS CARD COMPONENT
 // =====================================
@@ -101,12 +90,18 @@ function ClassCard({ course, compact = false }) {
 export default function RoutinePage() {
   const navigate = useNavigate();
 
-  // Section and Lab
-  const [section, setSection] = useState("B");
-  const [lab, setLab] = useState("B2");
+  // The real Excel uses batch-sections (e.g. 44-E), not just A-P.
+  // Choose a valid initial pair from RoutineData.js.
+  const initialSection = sections.includes("44-E")
+    ? "44-E"
+    : sections[0] || "";
+  const initialLab = labSections[initialSection]?.[0] || "";
 
-  const [activeSection, setActiveSection] = useState("B");
-  const [activeLab, setActiveLab] = useState("B2");
+  const [section, setSection] = useState(initialSection);
+  const [lab, setLab] = useState(initialLab);
+
+  const [activeSection, setActiveSection] = useState(initialSection);
+  const [activeLab, setActiveLab] = useState(initialLab);
 
   // View options
   const [view, setView] = useState("grid");
@@ -233,14 +228,14 @@ export default function RoutinePage() {
 
   const applyRoutine = () => {
     setActiveSection(section);
-    setActiveLab(lab);
+    setActiveLab((labSections[section] || []).includes(lab) ? lab : "");
     setSearch("");
     setActiveDay("All");
   };
 
   const changeSection = (value) => {
     setSection(value);
-    setLab(`${value}1`);
+    setLab(labSections[value]?.[0] || "");
   };
 
   const selectDay = (day) => {
@@ -377,7 +372,7 @@ export default function RoutinePage() {
               </span>
 
               <span>
-                Lab {activeLab}
+                Lab {activeLab || "N/A"}
               </span>
             </div>
 
@@ -437,7 +432,7 @@ export default function RoutinePage() {
                   •
                 </span>
 
-                Lab {activeLab}
+                Lab {activeLab || "N/A"}
               </h3>
 
               <p>
@@ -482,7 +477,10 @@ export default function RoutinePage() {
                   setLab(e.target.value)
                 }
               >
-                {labSections[section].map(
+                {!(labSections[section] || []).length && (
+                  <option value="">No lab group listed</option>
+                )}
+                {(labSections[section] || []).map(
                   (item) => (
                     <option
                       key={item}
@@ -578,7 +576,7 @@ export default function RoutinePage() {
             <p>Selected Lab</p>
 
             <h2>
-              {activeLab}
+              {activeLab || "N/A"}
             </h2>
 
             <span>
@@ -707,7 +705,7 @@ export default function RoutinePage() {
                 {" • "}
                 Section {activeSection}
                 {" • "}
-                Lab {activeLab}
+                Lab {activeLab || "N/A"}
               </p>
 
             </div>
@@ -774,7 +772,7 @@ export default function RoutinePage() {
               <p>
                 Section {activeSection}
                 {" • "}
-                Lab {activeLab}
+                Lab {activeLab || "N/A"}
               </p>
 
             </div>
@@ -1083,7 +1081,7 @@ export default function RoutinePage() {
               {" • "}
               Section {activeSection}
               {" • "}
-              Lab {activeLab}
+              Lab {activeLab || "N/A"}
             </span>
 
             <button
@@ -1108,7 +1106,7 @@ export default function RoutinePage() {
           </span>
 
           <span>
-            Routine Preview • Sample Data
+            Fall 2026 • DIU SWE Excel Routine
           </span>
 
         </footer>
