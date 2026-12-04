@@ -87,13 +87,16 @@ class IsStudentOrAdmin(BasePermission):
 
 
 class IsStudentRole(BasePermission):
-    """Allows authenticated students, but not guests or admins."""
+    """Allows authenticated students and admins to access student-facing pages."""
 
     def has_permission(self, request, view):
         return bool(
             request.user
             and request.user.is_authenticated
-            and request.user.role == 'student'
+            and (
+                request.user.role in ['student', 'admin']
+                or request.user.is_superuser
+            )
         )
 
 
