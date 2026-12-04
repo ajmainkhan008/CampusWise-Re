@@ -4,25 +4,95 @@ import api from '../services/api'
 
 function AdminEvents() {
   const [events, setEvents] = useState([])
+  const [drafts, setDrafts] = useState([])
+  const [collectionLogs, setCollectionLogs] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [collecting, setCollecting] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [postText, setPostText] = useState('')
+  const [sourceUrl, setSourceUrl] = useState('')
+  const [source, setSource] = useState('manual')
 
   const emptyForm = {
     title: '',
     description: '',
     date: '',
-    location: '',
+    ends_at: '',
+    location: 'DIU Campus',
+    registration_url: '',
     visibility: 'students',
     is_published: true,
   }
 
   const [form, setForm] = useState(emptyForm)
 
+  const formatApiError = (err, fallback) => {
+    const data = err.response?.data
+    if (typeof data === 'string') return data
+    if (data && typeof data === 'object') {
+      const messages = Object.values(data).flat().filter(Boolean)
+      if (messages.length) return messages.join(' ')
+    }
+    return fallback
+  }
+
+  const toLocalInput = (date) => {
+    if (!date) return ''
+    const localDate = new Date(date)
+    return new Date(
+      localDate.getTime() - localDate.getTimezoneOffset() * 60000
+    ).toISOString().slice(0, 16)
+  }
+
   useEffect(() => {
-    fetchEvents()
+    let active = true
+    const loadEventsAdmin = async () => {
+      try {
+        const [eventResponse, draftResponse, logResponse] = await Promise.all([
+          api.get('/events/admin/'),
+          api.get('/events/admin/drafts/'),
+          api.get('/events/admin/collect/'),
+        ])
+        if (!active) return
+        setEvents(eventResponse.data)
+        const toInputValue = (value) => {
+          if (!value) return ''
+          const localDate = new Date(value)
+          return new Date(
+            localDate.getTime() - localDate.getTimezoneOffset() * 60000
+          ).toISOString().slice(0, 16)
+        }
+        setDrafts(draftResponse.data.map((draft) => ({
+          ...draft,
+          date: toInputValue(draft.date),
+          ends_at: toInputValue(draft.ends_at),
+        })))
+        setCollectionLogs(logResponse.data)
+        setError('')
+      } catch (err) {
+        if (active) {
+          const data = err.response?.data
+          const messages = data && typeof data === 'object'
+            ? Object.values(data).flat().filter(Boolean)
+            : []
+          setError(
+            (typeof data === 'string' && data) ||
+            messages.join(' ') ||
+            'Could not load event management data.'
+          )
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadEventsAdmin()
+    return () => {
+      active = false
+    }
   }, [])
 
   const fetchEvents = async () => {
@@ -31,12 +101,27 @@ function AdminEvents() {
       const response = await api.get('/events/admin/')
       setEvents(response.data)
       setError('')
-    } catch (err) {
+    } catch {
       setError('Could not load events. Please try again.')
     } finally {
       setLoading(false)
     }
   }
+
+  const fetchDrafts = async () => {
+    try {
+      const response = await api.get('/events/admin/drafts/')
+      setDrafts(response.data.map(toDraftForm))
+    } catch (err) {
+      setError(formatApiError(err, 'Could not load event drafts.'))
+    }
+  }
+
+  const toDraftForm = (draft) => ({
+    ...draft,
+    date: toLocalInput(draft.date),
+    ends_at: toLocalInput(draft.ends_at),
+  })
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target
@@ -61,8 +146,7 @@ function AdminEvents() {
     if (
       !form.title.trim() ||
       !form.description.trim() ||
-      !form.date ||
-      !form.location.trim()
+      !form.date
     ) {
       setError('Please fill in all required fields.')
       return
@@ -75,8 +159,12 @@ function AdminEvents() {
         ...form,
         title: form.title.trim(),
         description: form.description.trim(),
-        location: form.location.trim(),
         date: new Date(form.date).toISOString(),
+        ends_at: form.ends_at
+          ? new Date(form.ends_at).toISOString()
+          : null,
+        location: form.location.trim() || 'DIU Campus',
+        registration_url: form.registration_url.trim(),
       }
 
       if (editingId) {
@@ -92,28 +180,20 @@ function AdminEvents() {
 
       await fetchEvents()
     } catch (err) {
-      setError(
-        err.response?.data
-          ? JSON.stringify(err.response.data)
-          : 'Something went wrong. Please try again.'
-      )
+      setError(formatApiError(err, 'Something went wrong. Please try again.'))
     } finally {
       setSaving(false)
     }
   }
 
   const handleEdit = (event) => {
-    const localDate = new Date(event.date)
-
-    const formattedDate = new Date(
-      localDate.getTime() - localDate.getTimezoneOffset() * 60000
-    ).toISOString().slice(0, 16)
-
     setForm({
       title: event.title,
       description: event.description,
-      date: formattedDate,
+      date: toLocalInput(event.date),
+      ends_at: toLocalInput(event.ends_at),
       location: event.location,
+      registration_url: event.registration_url || '',
       visibility: event.visibility,
       is_published: event.is_published,
     })
@@ -135,7 +215,7 @@ function AdminEvents() {
       await api.delete(`/events/admin/${id}/`)
       setSuccess('Event deleted successfully.')
       await fetchEvents()
-    } catch (err) {
+    } catch {
       setError('Could not delete event.')
     }
   }
@@ -153,7 +233,7 @@ function AdminEvents() {
       )
 
       await fetchEvents()
-    } catch (err) {
+    } catch {
       setError('Could not update event status.')
     }
   }
@@ -163,6 +243,101 @@ function AdminEvents() {
       dateStyle: 'medium',
       timeStyle: 'short',
     })
+  }
+
+  const collectEvents = async () => {
+    setCollecting(true)
+    setError('')
+    setSuccess('')
+    try {
+      const response = await api.post('/events/admin/collect/')
+      setCollectionLogs((previous) => [...response.data, ...previous])
+      setSuccess('Facebook collection finished. Review the log below.')
+    } catch (err) {
+      setError(formatApiError(err, 'Could not collect public Facebook posts.'))
+    } finally {
+      setCollecting(false)
+    }
+  }
+
+  const importPastedPost = async (e) => {
+    e.preventDefault()
+    setError('')
+    setSuccess('')
+    try {
+      const response = await api.post('/events/admin/drafts/', {
+        raw_text: postText,
+        source,
+        source_url: sourceUrl,
+      })
+      setDrafts((previous) => [toDraftForm(response.data), ...previous])
+      setPostText('')
+      setSourceUrl('')
+      setSuccess('Post saved as a pending event draft.')
+    } catch (err) {
+      setError(formatApiError(err, 'Could not create an event draft.'))
+    }
+  }
+
+  const updateDraftField = (draftId, field, value) => {
+    setDrafts((previous) =>
+      previous.map((draft) =>
+        draft.id === draftId ? { ...draft, [field]: value } : draft
+      )
+    )
+  }
+
+  const draftPayload = (draft) => ({
+    title: draft.title.trim(),
+    description: draft.description.trim(),
+    date: draft.date ? new Date(draft.date).toISOString() : null,
+    ends_at: draft.ends_at
+      ? new Date(draft.ends_at).toISOString()
+      : null,
+    location: draft.location.trim() || 'DIU Campus',
+    registration_url: draft.registration_url.trim(),
+  })
+
+  const saveDraft = async (draft) => {
+    try {
+      const response = await api.patch(
+        `/events/admin/drafts/${draft.id}/`,
+        draftPayload(draft)
+      )
+      setDrafts((previous) =>
+        previous.map((item) =>
+          item.id === draft.id ? toDraftForm(response.data) : item
+        )
+      )
+      setSuccess('Event draft saved.')
+      return true
+    } catch (err) {
+      setError(formatApiError(err, 'Could not save event draft.'))
+      return false
+    }
+  }
+
+  const approveDraft = async (draft) => {
+    setError('')
+    const saved = await saveDraft(draft)
+    if (!saved) return
+    try {
+      await api.post(`/events/admin/drafts/${draft.id}/approve/`)
+      setSuccess('Event approved and published for students.')
+      await Promise.all([fetchDrafts(), fetchEvents()])
+    } catch (err) {
+      setError(formatApiError(err, 'Could not approve this event.'))
+    }
+  }
+
+  const rejectDraft = async (draftId) => {
+    try {
+      await api.post(`/events/admin/drafts/${draftId}/reject/`)
+      setSuccess('Event draft rejected.')
+      await fetchDrafts()
+    } catch (err) {
+      setError(formatApiError(err, 'Could not reject this event.'))
+    }
   }
 
   return (
@@ -246,20 +421,46 @@ function AdminEvents() {
 
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Location *
+                Ends At
+              </label>
+              <input
+                type="datetime-local"
+                name="ends_at"
+                value={form.ends_at}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none placeholder-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-gray-500 dark:focus:ring-blue-900"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Location
               </label>
               <input
                 type="text"
                 name="location"
                 value={form.location}
                 onChange={handleChange}
-                required
                 maxLength={200}
-                placeholder="Enter event location"
+                placeholder="DIU Campus"
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none placeholder-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-gray-500 dark:focus:ring-blue-900"
               />
             </div>
 
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Registration Link
+              </label>
+              <input
+                type="url"
+                name="registration_url"
+                value={form.registration_url}
+                onChange={handleChange}
+                maxLength={500}
+                placeholder="https://..."
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none placeholder-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-gray-500 dark:focus:ring-blue-900"
+              />
+            </div>
           </div>
 
           <div>
@@ -313,6 +514,207 @@ function AdminEvents() {
           </div>
 
         </form>
+      </section>
+
+      <section className="mb-10 rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Collect and Import Event Posts
+            </h3>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Checks the public SWE, SEC, and DIU Facebook pages without API
+              tokens. Facebook may block unauthenticated access.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={collectEvents}
+            disabled={collecting}
+            className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {collecting ? 'Collecting...' : 'Collect Events Now'}
+          </button>
+        </div>
+
+        <form onSubmit={importPastedPost} className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Post Source
+              </label>
+              <select
+                value={source}
+                onChange={(event) => setSource(event.target.value)}
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <option value="manual">Manual / Pasted Post</option>
+                <option value="swe">SWE Facebook</option>
+                <option value="sec">SEC Facebook</option>
+                <option value="diu">DIU Facebook</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Post Link
+              </label>
+              <input
+                type="url"
+                value={sourceUrl}
+                onChange={(event) => setSourceUrl(event.target.value)}
+                placeholder="https://www.facebook.com/..."
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Pasted Post Text
+            </label>
+            <textarea
+              rows={4}
+              value={postText}
+              onChange={(event) => setPostText(event.target.value)}
+              placeholder="Paste the public event post text here..."
+              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={!postText.trim()}
+            className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
+          >
+            Save Pasted Post as Draft
+          </button>
+        </form>
+
+        {collectionLogs.length > 0 && (
+          <div className="mt-6">
+            <h4 className="mb-2 font-semibold text-gray-800 dark:text-gray-200">
+              Collection Log
+            </h4>
+            <ul className="space-y-2">
+              {collectionLogs.slice(0, 9).map((log) => (
+                <li
+                  key={log.id}
+                  className="rounded-lg bg-gray-50 px-4 py-3 text-sm dark:bg-slate-800"
+                >
+                  <span className="font-semibold uppercase">{log.source}</span>
+                  {' · '}
+                  <span>{log.status}</span>
+                  {' — '}
+                  <span>{log.message}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <section className="mb-10">
+        <h3 className="mb-5 text-lg font-semibold text-gray-900 dark:text-white">
+          Imported Event Drafts ({drafts.length})
+        </h3>
+        {drafts.length === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500 dark:border-slate-800 dark:bg-slate-900 dark:text-gray-400">
+            No imported event drafts to review.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {drafts.map((draft) => (
+              <article
+                key={draft.id}
+                className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-semibold text-gray-900 dark:text-white">
+                    {draft.title || 'Untitled event draft'}
+                  </h4>
+                  <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                    {draft.status}
+                  </span>
+                </div>
+                {draft.status === 'pending' ? (
+                  <>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <input
+                        value={draft.title}
+                        onChange={(event) => updateDraftField(draft.id, 'title', event.target.value)}
+                        maxLength={200}
+                        placeholder="Event title"
+                        className="rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <input
+                        type="datetime-local"
+                        value={draft.date}
+                        onChange={(event) => updateDraftField(draft.id, 'date', event.target.value)}
+                        className="rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <input
+                        type="datetime-local"
+                        value={draft.ends_at}
+                        onChange={(event) => updateDraftField(draft.id, 'ends_at', event.target.value)}
+                        className="rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <input
+                        value={draft.location}
+                        onChange={(event) => updateDraftField(draft.id, 'location', event.target.value)}
+                        placeholder="DIU Campus"
+                        className="rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                      <input
+                        type="url"
+                        value={draft.registration_url}
+                        onChange={(event) => updateDraftField(draft.id, 'registration_url', event.target.value)}
+                        placeholder="Registration link (optional)"
+                        className="rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
+                    </div>
+                    <textarea
+                      rows={4}
+                      value={draft.description}
+                      onChange={(event) => updateDraftField(draft.id, 'description', event.target.value)}
+                      placeholder="Event description"
+                      className="mt-4 w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                    <details className="mt-3 text-sm text-gray-600 dark:text-gray-300">
+                      <summary className="cursor-pointer">Original cleaned post text</summary>
+                      <p className="mt-2 whitespace-pre-wrap">{draft.raw_text}</p>
+                    </details>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => saveDraft(draft)}
+                        className="rounded-lg bg-gray-200 px-4 py-2 text-sm font-medium text-gray-800 dark:bg-slate-700 dark:text-gray-100"
+                      >
+                        Save Draft
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => approveDraft(draft)}
+                        className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
+                      >
+                        Approve &amp; Publish
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => rejectDraft(draft.id)}
+                        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-sm text-gray-600 dark:text-gray-300">
+                    <p>{draft.description}</p>
+                    {draft.rejection_reason && <p className="mt-2">{draft.rejection_reason}</p>}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       <section>

@@ -1,5 +1,6 @@
 
 from django.db import models
+from django.db.models import Q
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 
 
@@ -95,7 +96,19 @@ class Event(models.Model):
     title = models.CharField(max_length=200)
     description = models.TextField()
     date = models.DateTimeField()
-    location = models.CharField(max_length=200)
+    starts_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    ends_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    location = models.CharField(max_length=200, default='DIU Campus')
+    registration_url = models.URLField(max_length=1000, blank=True)
+    source_name = models.CharField(max_length=100, default='manual')
+    source_url = models.URLField(max_length=1000, null=True, blank=True)
+    source_item_id = models.CharField(max_length=255, null=True, blank=True)
+    deduplication_key = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        unique=True
+    )
 
     visibility = models.CharField(
         max_length=10,
@@ -103,12 +116,180 @@ class Event(models.Model):
         default='students'
     )
 
-    is_published = models.BooleanField(default=True)
+    is_published = models.BooleanField(default=False)
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_events'
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['source_name', 'source_item_id'],
+                condition=Q(source_item_id__isnull=False),
+                name='uniq_event_source_item',
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=['is_published', 'ends_at'],
+                name='event_published_end_idx',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.starts_at is None:
+            self.starts_at = self.date
+        elif self.date != self.starts_at:
+            self.date = self.starts_at
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return self.title
+
+
+class CollectionLog(models.Model):
+    SOURCE_TYPES = [
+        ('web', 'Web'),
+        ('facebook', 'Facebook'),
+        ('manual', 'Manual Import'),
+    ]
+
+    STATUS_CHOICES = [
+        ('running', 'Running'),
+        ('succeeded', 'Succeeded'),
+        ('partial', 'Partially Succeeded'),
+        ('failed', 'Failed'),
+        ('blocked', 'Blocked'),
+    ]
+
+    source_type = models.CharField(max_length=20, choices=SOURCE_TYPES)
+    source_name = models.CharField(max_length=150)
+    source_url = models.URLField(max_length=1000, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='running',
+        db_index=True,
+    )
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    items_seen = models.PositiveIntegerField(default=0)
+    drafts_created = models.PositiveIntegerField(default=0)
+    duplicates = models.PositiveIntegerField(default=0)
+    error_message = models.TextField(blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ['-started_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['source_name'],
+                condition=Q(
+                    source_name='Admin-triggered event collection',
+                    status='running',
+                ),
+                name='uniq_active_event_collection_run',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.source_name} ({self.status})'
+
+
+class EventImportDraft(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending Review'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+
+    EXTRACTION_STATUS_CHOICES = [
+        ('success', 'Extracted'),
+        ('partial', 'Needs Manual Details'),
+        ('failed', 'Extraction Failed'),
+    ]
+
+    source_name = models.CharField(max_length=100)
+    source_url = models.URLField(max_length=1000, null=True, blank=True)
+    source_item_id = models.CharField(max_length=255, null=True, blank=True)
+    deduplication_key = models.CharField(max_length=64, unique=True)
+    content_hash = models.CharField(max_length=64, db_index=True)
+    title = models.CharField(max_length=200, blank=True)
+    description = models.TextField(blank=True)
+    raw_content = models.TextField(blank=True)
+    extracted_data = models.JSONField(default=dict, blank=True)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    location = models.CharField(max_length=200, blank=True)
+    registration_url = models.URLField(max_length=1000, blank=True)
+    visibility = models.CharField(
+        max_length=10,
+        choices=Event.VISIBILITY_CHOICES,
+        default='students',
+    )
+    extraction_status = models.CharField(
+        max_length=20,
+        choices=EXTRACTION_STATUS_CHOICES,
+        default='partial',
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='pending',
+        db_index=True,
+    )
+    rejection_reason = models.TextField(blank=True)
+    collection_log = models.ForeignKey(
+        CollectionLog,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='event_drafts',
+    )
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='import_drafts',
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_event_drafts',
+    )
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_event_drafts'
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['source_name', 'source_item_id'],
+                condition=Q(source_item_id__isnull=False),
+                name='uniq_event_draft_source_item',
+            ),
+        ]
+
+    def __str__(self):
+        return self.title or f'{self.source_name} draft {self.pk}'
 
 
 class InternshipImport(models.Model):

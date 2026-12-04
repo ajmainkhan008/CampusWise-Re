@@ -33,6 +33,12 @@ from .views import (
     # Admin event management
     EventAdminListView,
     EventAdminDetailView,
+    StudentEventListView,
+    EventImportDraftListView,
+    EventImportDraftDetailView,
+    EventImportDraftApproveView,
+    EventImportDraftRejectView,
+    EventCollectionView,
 
     # Admin routine synchronization
     AdminRoutineSyncView,
@@ -81,11 +87,17 @@ urlpatterns = [
     # Admin event management
     path('events/admin/', EventAdminListView.as_view(), name='event_admin_list'),
     path('events/admin/<int:event_id>/', EventAdminDetailView.as_view(), name='event_admin_detail'),
+    path('events/admin/drafts/', EventImportDraftListView.as_view(), name='event_admin_drafts'),
+    path('events/admin/drafts/<int:draft_id>/', EventImportDraftDetailView.as_view(), name='event_admin_draft_detail'),
+    path('events/admin/drafts/<int:draft_id>/approve/', EventImportDraftApproveView.as_view(), name='event_admin_draft_approve'),
+    path('events/admin/drafts/<int:draft_id>/reject/', EventImportDraftRejectView.as_view(), name='event_admin_draft_reject'),
+    path('events/admin/collect/', EventCollectionView.as_view(), name='event_admin_collect'),
 
     # Admin routine synchronization
     path('routine/admin/sync/', AdminRoutineSyncView.as_view(), name='admin_routine_sync'),
 
     # Student internship endpoints
+    path('events/', StudentEventListView.as_view(), name='student_event_list'),
     path('internships/', InternshipListView.as_view(), name='internship_list'),
     path('internships/<int:internship_id>/', InternshipDetailView.as_view(), name='internship_detail'),
     path('internships/<int:internship_id>/bookmark/', InternshipBookmarkToggleView.as_view(), name='internship_bookmark_toggle'),

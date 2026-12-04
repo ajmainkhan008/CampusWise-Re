@@ -1,6 +1,7 @@
 
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
+from django.utils import timezone
 
 from rest_framework import serializers
 
@@ -8,6 +9,8 @@ from .models import (
     User,
     Student,
     Event,
+    EventImportDraft,
+    CollectionLog,
     AdminRegistrationRequest,
     Internship,
     InternshipImport,
@@ -192,6 +195,12 @@ class StudentProfileSerializer(serializers.ModelSerializer):
 
 
 class EventSerializer(serializers.ModelSerializer):
+    location = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default='DIU Campus'
+    )
+
     class Meta:
         model = Event
         fields = [
@@ -199,12 +208,157 @@ class EventSerializer(serializers.ModelSerializer):
             'title',
             'description',
             'date',
+            'ends_at',
             'location',
+            'registration_url',
+            'source_url',
             'visibility',
             'is_published',
+            'approved_by',
+            'approved_at',
             'created_at',
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = [
+            'id',
+            'approved_by',
+            'approved_at',
+            'created_at',
+        ]
+
+    def validate_location(self, value):
+        return value.strip() or 'DIU Campus'
+
+    def validate(self, attrs):
+        event_date = attrs.get(
+            'date',
+            self.instance.date if self.instance else None
+        )
+        ends_at = attrs.get(
+            'ends_at',
+            self.instance.ends_at if self.instance else None
+        )
+        if event_date and ends_at and ends_at <= event_date:
+            raise serializers.ValidationError({
+                'ends_at': 'The event end time must be after its start.'
+            })
+        return attrs
+
+
+class StudentEventSerializer(serializers.ModelSerializer):
+    date_over = serializers.SerializerMethodField()
+    registration_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Event
+        fields = [
+            'id',
+            'title',
+            'description',
+            'date',
+            'ends_at',
+            'location',
+            'registration_url',
+            'date_over',
+        ]
+
+    def get_date_over(self, obj):
+        ends_at = obj.ends_at or obj.date
+        return timezone.now() > ends_at
+
+    def get_registration_url(self, obj):
+        if self.get_date_over(obj):
+            return ''
+        return obj.registration_url
+
+
+class EventImportDraftSerializer(serializers.ModelSerializer):
+    date = serializers.DateTimeField(
+        source='starts_at',
+        required=False,
+        allow_null=True
+    )
+    raw_text = serializers.CharField(source='raw_content', read_only=True)
+    source = serializers.CharField(source='source_name', read_only=True)
+    created_by_id = serializers.CharField(
+        source='created_by.student_id',
+        read_only=True
+    )
+    reviewed_by_id = serializers.CharField(
+        source='reviewed_by.student_id',
+        read_only=True
+    )
+
+    class Meta:
+        model = EventImportDraft
+        fields = [
+            'id',
+            'title',
+            'description',
+            'date',
+            'ends_at',
+            'location',
+            'registration_url',
+            'raw_text',
+            'source',
+            'source_url',
+            'status',
+            'rejection_reason',
+            'created_by_id',
+            'reviewed_by_id',
+            'reviewed_at',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id',
+            'raw_text',
+            'source',
+            'source_url',
+            'status',
+            'rejection_reason',
+            'created_by_id',
+            'reviewed_by_id',
+            'reviewed_at',
+            'created_at',
+            'updated_at',
+        ]
+
+    def validate_location(self, value):
+        return value.strip() or 'DIU Campus'
+
+    def validate(self, attrs):
+        event_date = attrs.get(
+            'starts_at',
+            self.instance.starts_at if self.instance else None
+        )
+        ends_at = attrs.get(
+            'ends_at',
+            self.instance.ends_at if self.instance else None
+        )
+        if event_date and ends_at and ends_at <= event_date:
+            raise serializers.ValidationError({
+                'ends_at': 'The event end time must be after its start.'
+            })
+        return attrs
+
+
+class CollectionLogSerializer(serializers.ModelSerializer):
+    source = serializers.CharField(source='source_name', read_only=True)
+    message = serializers.CharField(source='error_message', read_only=True)
+    created_at = serializers.DateTimeField(source='started_at', read_only=True)
+
+    class Meta:
+        model = CollectionLog
+        fields = [
+            'id',
+            'source',
+            'source_url',
+            'status',
+            'message',
+            'drafts_created',
+            'created_at',
+        ]
+        read_only_fields = fields
 
 
 class InternshipSerializer(serializers.ModelSerializer):

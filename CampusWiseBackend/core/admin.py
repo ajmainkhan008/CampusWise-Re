@@ -1,6 +1,7 @@
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.utils import timezone
 from .models import (
     User,
     Student,
@@ -61,9 +62,15 @@ class StudentAdmin(admin.ModelAdmin):
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    list_display = ('title', 'date', 'location', 'visibility', 'is_published')
+    list_display = ('title', 'date', 'ends_at', 'location', 'visibility', 'is_published')
     list_filter = ('visibility', 'is_published')
     search_fields = ('title', 'location')
+
+    def save_model(self, request, obj, form, change):
+        if obj.is_published and obj.approved_at is None:
+            obj.approved_by = request.user
+            obj.approved_at = timezone.now()
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(Internship)

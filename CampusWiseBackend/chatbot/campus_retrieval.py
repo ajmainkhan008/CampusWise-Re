@@ -1,5 +1,6 @@
 
 import re
+from datetime import datetime, time, timedelta
 
 from django.db.models import (
     Q,
@@ -80,6 +81,69 @@ def build_relevance_score(words):
     return score
 
 
+def requested_event_date_range(question):
+    """
+    Resolve explicit dates and tomorrow phrasing in the configured timezone.
+    """
+
+    text = (question or '').translate(str.maketrans(
+        '০১২৩৪৫৬৭৮৯',
+        '0123456789',
+    ))
+    requested_date = None
+
+    iso_match = re.search(r'\b\d{4}-\d{2}-\d{2}\b', text)
+    if iso_match:
+        try:
+            requested_date = datetime.strptime(
+                iso_match.group(0),
+                '%Y-%m-%d',
+            ).date()
+        except ValueError:
+            requested_date = None
+
+    if requested_date is None:
+        date_patterns = (
+            (r'\b\d{1,2}\s+[A-Za-z]+\s+\d{4}\b', ('%d %B %Y', '%d %b %Y')),
+            (r'\b[A-Za-z]+\s+\d{1,2},?\s+\d{4}\b', ('%B %d %Y', '%b %d %Y')),
+            (r'\b\d{1,2}/\d{1,2}/\d{4}\b', ('%d/%m/%Y',)),
+        )
+        for pattern, formats in date_patterns:
+            match = re.search(pattern, text)
+            if not match:
+                continue
+            candidate = match.group(0).replace(',', '')
+            for date_format in formats:
+                try:
+                    requested_date = datetime.strptime(
+                        candidate,
+                        date_format,
+                    ).date()
+                    break
+                except ValueError:
+                    continue
+            if requested_date:
+                break
+
+    if requested_date is None:
+        lowered = text.lower()
+        if (
+            'tomorrow' in lowered
+            or any(word in text for word in ('আগামীকাল', 'কালকে', 'কাল'))
+        ):
+            requested_date = timezone.localdate() + timedelta(days=1)
+
+    if requested_date is None:
+        return None
+
+    day_start = timezone.make_aware(
+        datetime.combine(requested_date, time.min),
+        timezone.get_current_timezone(),
+    )
+    day_end = day_start + timedelta(days=1)
+    return day_start, day_end
+
+
 def search_events(question):
     """
     Search published events.
@@ -90,11 +154,27 @@ def search_events(question):
 
     words = extract_keywords(question)
 
+    now = timezone.now()
+    retention_cutoff = now - timedelta(days=30)
     events = Event.objects.filter(
-        is_published=True
+        is_published=True,
+        approved_at__isnull=False,
+        date__gte=retention_cutoff,
+    ).filter(
+        Q(date__gte=now)
+        | Q(ends_at__gte=now)
+        | Q(ends_at__isnull=True, date__gte=now)
     )
 
-    if words:
+    requested_range = requested_event_date_range(question)
+    if requested_range:
+        range_start, range_end = requested_range
+        events = events.filter(
+            date__gte=range_start,
+            date__lt=range_end,
+        )
+
+    if words and not requested_range:
         event_query = Q()
 
         for word in words:
@@ -137,7 +217,9 @@ def search_events(question):
             'description': event.description or '',
             'date': event_date.isoformat(),
             'date_display': date_display,
-            'location': event.location or 'Not specified',
+            'ends_at': event.ends_at.isoformat() if event.ends_at else '',
+            'location': event.location or 'DIU Campus',
+            'registration_url': event.registration_url or '',
         })
 
     return results

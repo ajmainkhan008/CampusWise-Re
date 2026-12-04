@@ -8,6 +8,9 @@ from rest_framework import status
 
 from core.models import (
     User,
+    Event,
+    EventImportDraft,
+    CollectionLog,
     Internship,
     InternshipImport,
     InternshipBookmark,
@@ -840,3 +843,167 @@ class CDCInternshipValidationScenariosTests(TestCase):
                 self.assertEqual(status_res, "partial")
                 self.assertTrue(result["is_internship"])
                 self.assertTrue(any("Gemini API error" in n for n in result["extraction_notes"]))
+
+
+class EventModuleTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            student_id='event-admin',
+            email='event-admin@diu.edu.bd',
+            password='adminpassword123',
+            role='admin',
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.student = User.objects.create_user(
+            student_id='event-student',
+            email='event-student@diu.edu.bd',
+            password='studentpassword123',
+            role='student',
+        )
+
+    def create_event(self, title, starts_at, ends_at, **fields):
+        return Event.objects.create(
+            title=title,
+            description=f'{title} description',
+            date=starts_at,
+            ends_at=ends_at,
+            is_published=True,
+            approved_by=self.admin,
+            approved_at=timezone.now(),
+            **fields,
+        )
+
+    def test_student_list_filters_old_and_expired_events_and_hides_links(self):
+        now = timezone.now()
+        self.create_event(
+            'Upcoming event',
+            now + timedelta(days=2),
+            now + timedelta(days=2, hours=2),
+            registration_url='https://example.com/register',
+        )
+        self.create_event(
+            'Recently ended event',
+            now - timedelta(hours=14),
+            now - timedelta(hours=12),
+            registration_url='https://example.com/expired',
+        )
+        self.create_event(
+            'Expired event',
+            now - timedelta(hours=26),
+            now - timedelta(hours=25),
+        )
+        self.create_event(
+            'Old event',
+            now - timedelta(days=31),
+            now - timedelta(days=31) + timedelta(hours=2),
+        )
+        Event.objects.create(
+            title='Not approved',
+            description='Not approved',
+            date=now + timedelta(days=1),
+            is_published=True,
+        )
+
+        self.client.force_authenticate(user=self.student)
+        response = self.client.get('/api/events/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            {event['title'] for event in response.data},
+            {'Upcoming event', 'Recently ended event'},
+        )
+        expired = next(
+            event for event in response.data
+            if event['title'] == 'Recently ended event'
+        )
+        self.assertTrue(expired['date_over'])
+        self.assertEqual(expired['registration_url'], '')
+
+    def test_event_page_requires_student_role(self):
+        self.assertEqual(
+            self.client.get('/api/events/').status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.client.force_authenticate(user=self.admin)
+        self.assertEqual(
+            self.client.get('/api/events/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_admin_publishing_records_approval_and_default_location(self):
+        self.client.force_authenticate(user=self.admin)
+        starts_at = timezone.now() + timedelta(days=1)
+        response = self.client.post(
+            '/api/events/admin/',
+            {
+                'title': 'Admin-approved event',
+                'description': 'Created directly by an admin.',
+                'date': starts_at.isoformat(),
+                'is_published': True,
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        event = Event.objects.get(pk=response.data['id'])
+        self.assertEqual(event.location, 'DIU Campus')
+        self.assertEqual(event.approved_by, self.admin)
+        self.assertIsNotNone(event.approved_at)
+
+    def test_imported_post_is_cleaned_and_requires_admin_approval(self):
+        self.client.force_authenticate(user=self.admin)
+        event_day = timezone.localdate() + timedelta(days=1)
+        post_text = (
+            f'<p>Student Tech Meetup on {event_day:%d %B %Y}</p>'
+            '<script>window.secret = "not an event";</script>'
+            '<p>Join us &amp; register soon.</p>'
+        )
+        imported = self.client.post(
+            '/api/events/admin/drafts/',
+            {'raw_text': post_text, 'source': 'manual'},
+            format='json',
+        )
+        self.assertEqual(imported.status_code, status.HTTP_201_CREATED)
+        draft = EventImportDraft.objects.get(pk=imported.data['id'])
+        self.assertNotIn('<script>', draft.raw_content)
+        self.assertNotIn('window.secret', draft.raw_content)
+        self.assertIn('Join us & register soon.', draft.raw_content)
+        self.assertEqual(draft.location, 'DIU Campus')
+
+        self.client.force_authenticate(user=self.student)
+        self.assertEqual(self.client.get('/api/events/').data, [])
+
+        self.client.force_authenticate(user=self.admin)
+        approved = self.client.post(
+            f'/api/events/admin/drafts/{draft.id}/approve/',
+            {},
+            format='json',
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK)
+        event = Event.objects.get(pk=approved.data['id'])
+        self.assertEqual(event.approved_by, self.admin)
+        self.assertEqual(event.location, 'DIU Campus')
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, 'approved')
+
+        self.client.force_authenticate(user=self.student)
+        self.assertEqual(len(self.client.get('/api/events/').data), 1)
+
+    @patch(
+        'core.event_import.requests.get',
+        side_effect=lambda *args, **kwargs: MagicMock(
+            status_code=403,
+            text='Please log in to Facebook',
+        ),
+    )
+    def test_blocked_facebook_collection_is_logged(self, mock_get):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post('/api/events/admin/collect/', {}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(mock_get.call_count, 3)
+        self.assertEqual(len(response.data), 3)
+        self.assertTrue(all(log['status'] == 'blocked' for log in response.data))
+        self.assertEqual(CollectionLog.objects.filter(status='blocked').count(), 3)
