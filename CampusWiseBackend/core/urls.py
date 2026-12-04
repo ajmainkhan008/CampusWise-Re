@@ -1,4 +1,3 @@
-
 from django.urls import path
 
 from rest_framework_simplejwt.views import (
@@ -34,6 +33,9 @@ from .views import (
     # Admin event management
     EventAdminListView,
     EventAdminDetailView,
+
+    # Admin routine synchronization
+    AdminRoutineSyncView,
 )
 
 
@@ -79,6 +81,9 @@ urlpatterns = [
     # Admin event management
     path('events/admin/', EventAdminListView.as_view(), name='event_admin_list'),
     path('events/admin/<int:event_id>/', EventAdminDetailView.as_view(), name='event_admin_detail'),
+
+    # Admin routine synchronization
+    path('routine/admin/sync/', AdminRoutineSyncView.as_view(), name='admin_routine_sync'),
 
     # Student internship endpoints
     path('internships/', InternshipListView.as_view(), name='internship_list'),

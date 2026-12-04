@@ -13,6 +13,7 @@ import json
 import os
 import tempfile
 from collections import Counter
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -25,10 +26,52 @@ BACKEND = Path(__file__).resolve().parent
 FRONTEND_JSON = BACKEND.parent / 'CampusWiseFrontend' / 'src' / 'data' / 'routine_all.json'
 WORK_DIR = BACKEND / 'routine_sync'
 STATE_FILE = WORK_DIR / 'state.json'
+LOCK_FILE = WORK_DIR / 'sync.lock'
 API = 'https://webbackend.daffodilvarsity.edu.bd/api/v1/public/department/swe/notice'
 TRUSTED_HOST = 'webbackend.daffodilvarsity.edu.bd'
 TIMEOUT = 25
 MAX_FILE_BYTES = 15 * 1024 * 1024
+
+
+@contextmanager
+def routine_sync_lock():
+    """Prevent the terminal and Admin Panel from syncing at the same time."""
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+
+    with LOCK_FILE.open('a+b') as lock_file:
+        # Windows uses msvcrt; Linux/macOS use fcntl.
+        if os.name == 'nt':
+            import msvcrt
+
+            lock_file.seek(0, os.SEEK_END)
+            if lock_file.tell() == 0:
+                lock_file.write(b'0')
+                lock_file.flush()
+            lock_file.seek(0)
+            try:
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise RuntimeError(
+                    'Routine synchronization is already running. Please wait.'
+                ) from exc
+        else:
+            import fcntl
+
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                raise RuntimeError(
+                    'Routine synchronization is already running. Please wait.'
+                ) from exc
+
+        try:
+            yield
+        finally:
+            if os.name == 'nt':
+                lock_file.seek(0)
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
 def api_json(session, page):
@@ -104,7 +147,7 @@ def atomic_write_json(path, data):
             os.unlink(temp_name)
 
 
-def sync():
+def _sync_without_lock():
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     if not (BACKEND / 'parse_routine.py').exists():
         raise FileNotFoundError('Place parse_routine.py next to sync_routine.py')
@@ -157,6 +200,12 @@ def sync():
             print('In development Vite usually reloads. Production needs a frontend rebuild/redeploy.')
             if invalid:
                 print('Review course labels:', [(x['excel_row'], x['course_label']) for x in invalid[:5]])
+
+
+def sync():
+    """Run the existing sync process while holding the shared terminal/admin lock."""
+    with routine_sync_lock():
+        return _sync_without_lock()
 
 
 if __name__ == '__main__':

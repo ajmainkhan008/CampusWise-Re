@@ -1,4 +1,8 @@
 
+import subprocess
+import sys
+from pathlib import Path
+
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework.views import APIView
@@ -953,3 +957,82 @@ class APIHomeView(APIView):
             'message': 'CampusWise API is running',
             'status': 'success'
         })
+
+
+
+
+# ==========================================
+# ADMIN CLASS ROUTINE SYNCHRONIZATION
+# ==========================================
+
+class AdminRoutineSyncView(APIView):
+    """Runs the existing routine synchronization script for an admin."""
+
+    permission_classes = [IsAdminUserRole]
+
+    def post(self, request):
+        backend_dir = Path(__file__).resolve().parent.parent
+        script_path = backend_dir / 'sync_routine.py'
+
+        if not script_path.is_file():
+            return Response(
+                {'message': 'sync_routine.py was not found in the backend folder.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        try:
+            result = subprocess.run(
+                [sys.executable, str(script_path)],
+                cwd=str(backend_dir),
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                timeout=300,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            output_parts = []
+            if exc.stdout:
+                output_parts.append(
+                    exc.stdout.decode('utf-8', errors='replace')
+                    if isinstance(exc.stdout, bytes) else exc.stdout
+                )
+            if exc.stderr:
+                output_parts.append(
+                    exc.stderr.decode('utf-8', errors='replace')
+                    if isinstance(exc.stderr, bytes) else exc.stderr
+                )
+            return Response(
+                {
+                    'message': 'Routine synchronization timed out after 5 minutes.',
+                    'output': '\\n'.join(output_parts),
+                },
+                status=status.HTTP_504_GATEWAY_TIMEOUT
+            )
+        except Exception as exc:
+            return Response(
+                {'message': f'Could not start routine synchronization: {exc}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        output = '\\n'.join(
+            part for part in [result.stdout.strip(), result.stderr.strip()] if part
+        )
+
+        if result.returncode == 0:
+            return Response({
+                'success': True,
+                'message': 'Routine synchronization completed.',
+                'output': output,
+            }, status=status.HTTP_200_OK)
+
+        return Response(
+            {
+                'success': False,
+                'message': 'Routine synchronization failed.',
+                'output': output,
+                'return_code': result.returncode,
+            },
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
