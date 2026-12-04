@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
@@ -64,6 +63,9 @@ function Chatbot({ guestMode = false }) {
   }, [messages, loading])
 
   useEffect(() => {
+    const speechAudio = speechAudioRef.current
+    const audioUrls = audioUrlsRef.current
+
     return () => {
       if (mediaRecorderRef.current?.state === 'recording') {
         mediaRecorderRef.current.stop()
@@ -73,12 +75,12 @@ function Chatbot({ guestMode = false }) {
         track.stop()
       })
 
-      if (speechAudioRef.current) {
-        speechAudioRef.current.pause()
-        speechAudioRef.current.src = ''
+      if (speechAudio) {
+        speechAudio.pause()
+        speechAudio.src = ''
       }
 
-      audioUrlsRef.current.forEach((url) => {
+      audioUrls.forEach((url) => {
         URL.revokeObjectURL(url)
       })
 
@@ -98,51 +100,113 @@ function Chatbot({ guestMode = false }) {
       .slice(-10)
   }
 
-  // Detect Bengali script and common Banglish words/phrases.
-  // Banglish messages should receive Bengali-script replies.
+  // Detect Bengali and Banglish messages.
   const getReplyLanguage = (text) => {
     if (/[\u0980-\u09FF]/.test(text)) return 'bn'
+
     if (routinePendingRef.current && /^[\s0-9A-Za-z,._-]+$/.test(text.trim())) {
       return replyLanguageRef.current
     }
 
-    const banglishWords = text.toLowerCase().match(/\b(ami|amar|amr|amake|amader|tumi|tomar|aj|ajke|ajker|aaj|aajke|aajker|kal|kalke|agami|agamikal|kobe|koyta|koita|koto|ki|ache|ase|ase|hobe|hoy|dekhao|dekhaw|bolo|bolen|chai|chao|dao|den|kon|shomoy|somoy|porbo|pabo|jabo|nai|nei|keno|kemon|kothay|theke|jonno|lagbe|parbo|class|routine)\b/g) || []
+    const banglishWords = text.toLowerCase().match(
+      /\b(ami|amar|amr|amake|amader|tumi|tomar|aj|ajke|ajker|aaj|aajke|aajker|kal|kalke|agami|agamikal|kobe|koyta|koita|koto|ki|ache|ase|hobe|hoy|dekhao|dekhaw|bolo|bolen|chai|chao|dao|den|kon|shomoy|somoy|porbo|pabo|jabo|nai|nei|keno|kemon|kothay|theke|jonno|lagbe|parbo|class|routine|shonibar|shanibar|robibar|r obibar|shombar|sombar|mongolbar|budhbar|brihoshpotibar|brihospotibar|shukrobar|shukrabar)\b/g
+    ) || []
+
     const uniqueWords = new Set(banglishWords)
-    const hasStrongBanglishPhrase = /\b(amar|amr|ami|aj|ajke|ajker|aaj|aajke|aajker|kal|kalke|agami|kobe|koyta|koto|ache|ase|hobe|dekhao|dekhaw|bolo|chai|kon|shomoy|somoy|pabo|jabo)\b/i.test(text)
+
+    const hasStrongBanglishPhrase =
+      /\b(amar|amr|ami|aj|ajke|ajker|aaj|aajke|aajker|kal|kalke|agami|kobe|koyta|koto|ache|ase|hobe|dekhao|dekhaw|bolo|chai|kon|shomoy|somoy|pabo|jabo|shonibar|shanibar|robibar|shombar|sombar|mongolbar|budhbar|brihoshpotibar|brihospotibar|shukrobar|shukrabar)\b/i.test(text)
 
     return uniqueWords.size >= 2 || hasStrongBanglishPhrase ? 'bn' : 'en'
   }
 
   const getLanguageInstruction = (text) => {
     const language = getReplyLanguage(text)
+
     return language === 'bn'
       ? 'Language instruction: Reply entirely in natural Bengali using Bengali script (বাংলা). This includes Banglish input. Keep course codes, room numbers, batch numbers, and lab-group codes unchanged. Do not answer in Banglish or English, except for necessary technical names.'
       : 'Language instruction: Reply in clear, simple English.'
   }
 
+  // Translate routine responses while preserving Markdown formatting.
   const localizeRoutineAnswer = (answer, language) => {
     if (language !== 'bn') return answer
 
+    // Handle no-class responses before applying other replacements.
+    const noClassesMatch = answer.match(
+      /^There are no scheduled classes for \*\*(.+?)\*\* on \*\*(.+?)\*\*(?: \(Lab group (.+?)\))?, according to the uploaded routine\.$/
+    )
+
+    if (noClassesMatch) {
+      const [, section, originalDate, lab] = noClassesMatch
+
+      const dateTranslations = [
+        [' (tomorrow)', ' (আগামীকাল)'],
+        [' (today)', ' (আজ)'],
+        ['Saturday', 'শনিবার'],
+        ['Sunday', 'রবিবার'],
+        ['Monday', 'সোমবার'],
+        ['Tuesday', 'মঙ্গলবার'],
+        ['Wednesday', 'বুধবার'],
+        ['Thursday', 'বৃহস্পতিবার'],
+        ['Friday', 'শুক্রবার'],
+      ]
+
+      const bengaliDate = dateTranslations.reduce(
+        (value, [from, to]) => value.split(from).join(to),
+        originalDate
+      )
+
+      const labText = lab
+        ? ` (ল্যাব গ্রুপ ${lab})`
+        : ''
+
+      return `**${section}**-এর জন্য **${bengaliDate}**${labText} কোনো ক্লাস নির্ধারিত নেই, আপলোড করা রুটিন অনুযায়ী।`
+    }
+
     const replacements = [
-      ['Personal class routines are available to logged-in CampusWise students. Please log in to check your class schedule.', 'ব্যক্তিগত ক্লাস রুটিন শুধুমাত্র CampusWise-এ লগ-ইন করা শিক্ষার্থীদের জন্য উপলভ্য। আপনার ক্লাসের সময়সূচি দেখতে অনুগ্রহ করে লগ-ইন করুন।'],
-      ["I can help you check your class routine. I couldn't find ", 'আমি আপনার ক্লাস রুটিন দেখাতে পারি। আপনার প্রোফাইলে '],
+      [
+        'Personal class routines are available to logged-in CampusWise students. Please log in to check your class schedule.',
+        'ব্যক্তিগত ক্লাস রুটিন শুধুমাত্র CampusWise-এ লগ-ইন করা শিক্ষার্থীদের জন্য উপলভ্য। আপনার ক্লাসের সময়সূচি দেখতে অনুগ্রহ করে লগ-ইন করুন।',
+      ],
+      [
+        "I can help you check your class routine. I couldn't find ",
+        'আমি আপনার ক্লাস রুটিন দেখাতে পারি। আপনার প্রোফাইলে ',
+      ],
       [' in your profile.', ' পাওয়া যায়নি।'],
-      ['Please tell me your batch and section in this chat (for example: **Batch ', 'অনুগ্রহ করে এই চ্যাটে আপনার ব্যাচ ও সেকশন জানান (উদাহরণ: **Batch '],
-      [ "**). You do not need to update your profile. I'll use the details for this conversation only.", '**). প্রোফাইল আপডেট করার প্রয়োজন নেই। আমি শুধু এই কথোপকথনের জন্য তথ্যগুলো ব্যবহার করব।'],
+      [
+        'Please tell me your batch and section in this chat (for example: **Batch ',
+        'অনুগ্রহ করে এই চ্যাটে আপনার ব্যাচ ও সেকশন জানান (উদাহরণ: **Batch ',
+      ],
+      [
+        "**). You do not need to update your profile. I'll use the details for this conversation only.",
+        '**). প্রোফাইল আপডেট করার প্রয়োজন নেই। আমি শুধু এই কথোপকথনের জন্য তথ্যগুলো ব্যবহার করব।',
+      ],
       ["I couldn't find **", 'আপনার দেওয়া **'],
-      ['** in the uploaded routine. Please check the batch and section and send them again. You do not need to change your profile.', '** ব্যাচ ও সেকশন আপলোড করা রুটিনে পাওয়া যায়নি। অনুগ্রহ করে তথ্যগুলো যাচাই করে আবার পাঠান। প্রোফাইল পরিবর্তন করার প্রয়োজন নেই।'],
-      ['For **', '**'],
+      [
+        '** in the uploaded routine. Please check the batch and section and send them again. You do not need to change your profile.',
+        '** ব্যাচ ও সেকশন আপলোড করা রুটিনে পাওয়া যায়নি। অনুগ্রহ করে তথ্যগুলো যাচাই করে আবার পাঠান। প্রোফাইল পরিবর্তন করার প্রয়োজন নেই।',
+      ],
+      ['For **', ''],
       [', the available lab groups are: **', ' সেকশনের জন্য পাওয়া ল্যাব গ্রুপগুলো হলো: **'],
-      ['**. Please tell me your correct lab group so I can include the right lab classes.', '**। সঠিক ল্যাব ক্লাসগুলো দেখানোর জন্য আপনার ল্যাব গ্রুপটি জানান।'],
+      [
+        '**. Please tell me your correct lab group so I can include the right lab classes.',
+        '**। সঠিক ল্যাব ক্লাসগুলো দেখানোর জন্য আপনার ল্যাব গ্রুপটি জানান।',
+      ],
       ['Theory classes for **', '** সেকশনের থিওরি ক্লাস'],
       [' on **', ' — **'],
       ['No theory classes are scheduled.', 'কোনো থিওরি ক্লাস নির্ধারিত নেই।'],
-      ['There are also lab classes in the routine, but I need your lab group to identify the correct ones. Your available lab groups are: **', 'রুটিনে ল্যাব ক্লাসও রয়েছে, তবে সঠিক ক্লাসগুলো দেখাতে আপনার ল্যাব গ্রুপ জানা প্রয়োজন। আপনার জন্য পাওয়া ল্যাব গ্রুপগুলো হলো: **'],
-      ['**. Which lab group are you in? You can reply with just the group name, such as **', '**। আপনি কোন ল্যাব গ্রুপে আছেন? শুধু গ্রুপের নাম লিখে উত্তর দিতে পারেন, যেমন **'],
+      [
+        'There are also lab classes in the routine, but I need your lab group to identify the correct ones. Your available lab groups are: **',
+        'রুটিনে ল্যাব ক্লাসও রয়েছে, তবে সঠিক ক্লাসগুলো দেখাতে আপনার ল্যাব গ্রুপ জানা প্রয়োজন। আপনার জন্য পাওয়া ল্যাব গ্রুপগুলো হলো: **',
+      ],
+      [
+        '**. Which lab group are you in? You can reply with just the group name, such as **',
+        '**। আপনি কোন ল্যাব গ্রুপে আছেন? শুধু গ্রুপের নাম লিখে উত্তর দিতে পারেন, যেমন **',
+      ],
       ['Weekly routine', 'সাপ্তাহিক রুটিন'],
       ['Here is the weekly routine for **', 'এখানে ** সেকশনের সাপ্তাহিক রুটিন দেওয়া হলো'],
       ['Here is your class routine for **', 'এখানে আপনার ** সেকশনের ক্লাস রুটিন দেওয়া হলো'],
-      ['There are no scheduled classes for **', '**-এর জন্য কোনো ক্লাস নির্ধারিত নেই'],
       ['according to the uploaded routine.', 'আপলোড করা রুটিন অনুযায়ী।'],
       [' (tomorrow)', ' (আগামীকাল)'],
       [' (today)', ' (আজ)'],
@@ -156,6 +220,7 @@ function Chatbot({ guestMode = false }) {
       ['**Next class:**', '**পরবর্তী ক্লাস:**'],
       ['You have no more classes scheduled for today.', 'আজকের জন্য আপনার আর কোনো ক্লাস নির্ধারিত নেই।'],
       [' in Room ', ' রুমে '],
+      [' to ', ' থেকে '],
       [' at ', ' শুরু হবে '],
       ['Saturday', 'শনিবার'],
       ['Sunday', 'রবিবার'],
@@ -168,11 +233,12 @@ function Chatbot({ guestMode = false }) {
       ['PM', 'বিকাল'],
     ]
 
-    return replacements.reduce((value, [from, to]) => value.split(from).join(to), answer)
+    return replacements.reduce(
+      (value, [from, to]) => value.split(from).join(to),
+      answer
+    )
   }
 
-
-  // Fetch the authenticated student's saved profile only when a routine is requested.
   const getStudentProfile = async () => {
     if (guestMode) return null
     if (studentProfileRef.current) return studentProfileRef.current
@@ -197,7 +263,9 @@ function Chatbot({ guestMode = false }) {
   }
 
   const getDhakaDateInfo = (offsetDays = 0) => {
-    const date = new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000)
+    const date = new Date()
+    date.setDate(date.getDate() + offsetDays)
+
     const parts = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Dhaka',
       weekday: 'long',
@@ -218,6 +286,7 @@ function Chatbot({ guestMode = false }) {
     }).formatToParts(new Date())
 
     const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+
     return Number(values.hour) * 60 + Number(values.minute)
   }
 
@@ -225,6 +294,7 @@ function Chatbot({ guestMode = false }) {
     const [hours, minutes] = time.split(':').map(Number)
     const period = hours >= 12 ? 'PM' : 'AM'
     const hour = hours % 12 || 12
+
     return `${hour}:${String(minutes).padStart(2, '0')} ${period}`
   }
 
@@ -232,16 +302,22 @@ function Chatbot({ guestMode = false }) {
 
   const getRoutineAnswer = async (messageText) => {
     const text = messageText.trim()
-    const routineIntent = /\b(routine|timetable|class(?:es)?|lecture|lab|schedule|today|tomorrow|next class|weekly)\b|আজ|আগামীকাল|কাল|ক্লাস|রুটিন|ল্যাব|\b(amar|amr|aj|ajker|aaj|aajker|kal|kalke|agami|kobe|koyta|koto|ache|ase|hobe|dekhao|dekhaw|shomoy|somoy)\b/i.test(text)
+    const lowerText = text.toLowerCase()
 
-    // A short reply such as "42-B, I1" is treated as routine information
-    // only when the chatbot has asked for the missing details.
+    // Recognize routine questions in English, Bengali, and Banglish.
+    const routineIntent =
+      /\b(routine|timetable|class(?:es)?|lecture|lab|schedule|today|tomorrow|next class|weekly|saturday|sunday|monday|tuesday|wednesday|thursday|friday)\b|আজ|আজকে|আজকের|আগামীকাল|কাল|সোমবার|মঙ্গলবার|বুধবার|বৃহস্পতিবার|শুক্রবার|শনিবার|রবিবার|ক্লাস|রুটিন|ল্যাব|\b(amar|amr|aj|ajker|aaj|aajker|kal|kalke|agami|kobe|koyta|koto|ache|ase|hobe|dekhao|dekhaw|shomoy|somoy|shonibar|shanibar|robibar|shombar|sombar|mongolbar|budhbar|brihoshpotibar|brihospotibar|shukrobar|shukrabar)\b/i.test(text)
+
     if (!routineIntent && !routinePendingRef.current) return null
 
     if (guestMode) {
       routinePendingRef.current = false
       routinePendingRequestRef.current = null
-      return localizeRoutineAnswer('Personal class routines are available to logged-in CampusWise students. Please log in to check your class schedule.', getReplyLanguage(text))
+
+      return localizeRoutineAnswer(
+        'Personal class routines are available to logged-in CampusWise students. Please log in to check your class schedule.',
+        getReplyLanguage(text)
+      )
     }
 
     const profile = await getStudentProfile()
@@ -251,8 +327,6 @@ function Chatbot({ guestMode = false }) {
     const batchMatch = text.match(/\bbatch\s*[:#-]?\s*([A-Z0-9]{1,4})\b/i)
     const sectionMatch = text.match(/\bsection\s*[:#-]?\s*([A-Z]{1,4})\b/i)
     const labPhraseMatch = text.match(/\blab(?:\s*group)?\s*[:#-]?\s*([A-Z]{1,4}\d{1,2})\b/i)
-
-    // Also accept compact replies such as "42 B1": batch 42 + lab group B1.
     const compactBatchLabMatch = text.match(/\b(\d{2,3})\s+([A-Z]{1,3}\d{1,2})\b/i)
 
     let batch = batchMatch?.[1] || combinedSectionMatch?.[1] || compactBatchLabMatch?.[1] || session.batch || profile?.batch || ''
@@ -262,74 +336,154 @@ function Chatbot({ guestMode = false }) {
     batch = String(batch || '').trim()
     section = String(section || '').trim().toUpperCase()
 
-    // Some profile implementations may store the combined value (e.g. 42-B)
-    // in the section field. Split it safely if that happens.
     const profileCombinedMatch = String(profile?.section || '').match(/^(\d{2,3}|[A-Z]{1,3})\s*[-–]\s*([A-Z]{1,4})$/i)
-    if (!batch && profileCombinedMatch) batch = profileCombinedMatch[1]
+
+    if (!batch && profileCombinedMatch) {
+      batch = profileCombinedMatch[1]
+    }
+
     if (profileCombinedMatch && !sectionMatch && !combinedSectionMatch && !session.section) {
       section = profileCombinedMatch[2].toUpperCase()
     }
 
-    // If the student replies "42 B1", infer section B from the unique
-    // section in batch 42 that actually contains lab group B1.
     if (!section && batch && lab) {
       const matchingSections = sections.filter((item) =>
         item.toUpperCase().startsWith(`${batch}-`) &&
         (labSections[item] || []).some((group) => group.toUpperCase() === lab.toUpperCase())
       )
+
       if (matchingSections.length === 1) {
         section = matchingSections[0].slice(String(batch).length + 1)
       }
     }
 
-    if (batchMatch || combinedSectionMatch || compactBatchLabMatch) session.batch = batch
-    if (sectionMatch || combinedSectionMatch || profileCombinedMatch || compactBatchLabMatch) session.section = section
-    if (labPhraseMatch || compactBatchLabMatch) session.lab = lab.toUpperCase()
+    if (batchMatch || combinedSectionMatch || compactBatchLabMatch) {
+      session.batch = batch
+    }
+
+    if (sectionMatch || combinedSectionMatch || profileCombinedMatch || compactBatchLabMatch) {
+      session.section = section
+    }
+
+    if (labPhraseMatch || compactBatchLabMatch) {
+      session.lab = lab.toUpperCase()
+    }
 
     if (!batch || !section) {
       routinePendingRef.current = true
-      const missing = [!batch ? 'your batch' : '', !section ? 'your section' : ''].filter(Boolean).join(' and ')
+
+      const missing = [
+        !batch ? 'your batch' : '',
+        !section ? 'your section' : '',
+      ].filter(Boolean).join(' and ')
+
       return `I can help you check your class routine. I couldn't find ${missing} in your profile.\n\nPlease tell me your batch and section in this chat (for example: **Batch 42, Section B**). You do not need to update your profile. I'll use the details for this conversation only.`
     }
 
-    const selectedSection = sections.find((item) => item.toUpperCase() === `${batch}-${section}`.toUpperCase())
-      || sections.find((item) => item.toUpperCase() === section.toUpperCase() && item.startsWith(`${batch}-`))
+    const selectedSection = sections.find(
+      (item) => item.toUpperCase() === `${batch}-${section}`.toUpperCase()
+    ) || sections.find(
+      (item) => item.toUpperCase() === section.toUpperCase() && item.startsWith(`${batch}-`)
+    )
 
     if (!selectedSection) {
       routinePendingRef.current = true
+
       return `I couldn't find **Batch ${batch}, Section ${section}** in the uploaded routine. Please check the batch and section and send them again. You do not need to change your profile.`
     }
 
     const availableLabs = labSections[selectedSection] || []
-    // Also recognize a lab group written without the word "lab", such as "I1",
-    // when it matches a real lab group for this student's section.
+
     const mentionedLab = availableLabs.find((group) =>
       new RegExp(`\\b${escapeRegExp(group)}\\b`, 'i').test(text)
     )
-    if (mentionedLab) lab = mentionedLab
+
+    if (mentionedLab) {
+      lab = mentionedLab
+    }
+
     lab = String(lab || '').toUpperCase()
 
     if (lab && !availableLabs.some((group) => group.toUpperCase() === lab)) {
       routinePendingRef.current = true
+
       return `For **${selectedSection}**, the available lab groups are: **${availableLabs.join(', ') || 'none listed'}**. Please tell me your correct lab group so I can include the right lab classes.`
     }
 
-    if (lab) session.lab = lab
+    if (lab) {
+      session.lab = lab
+    }
+
     session.batch = batch
     session.section = section
 
-    const lowerText = text.toLowerCase()
-    const explicitWeekly = /\b(weekly|full week|whole week|all days|entire routine)\b|সাপ্তাহিক/i.test(lowerText)
-    const explicitTomorrow = /\b(tomorrow)\b|আগামীকাল/i.test(lowerText)
-    const explicitToday = /\b(today)\b|আজকে|আজকের|আজ/i.test(lowerText)
-    const weekdayNames = days
-    const explicitWeekday = weekdayNames.find((day) =>
-      new RegExp(`\\b${day}\\b`, 'i').test(text)
-    )
+    // English, Bengali, and Banglish names for every weekday.
+    const weekdayAliases = [
+      {
+        day: 'Saturday',
+        aliases: ['saturday', 'শনিবার', 'শনি বার', 'shonibar', 'shanibar', 'shonibaar'],
+      },
+      {
+        day: 'Sunday',
+        aliases: ['sunday', 'রবিবার', 'রবি বার', 'robibar', 'r obibar'],
+      },
+      {
+        day: 'Monday',
+        aliases: ['monday', 'সোমবার', 'সোম বার', 'shombar', 'sombar', 'shombaar', 'sombar'],
+      },
+      {
+        day: 'Tuesday',
+        aliases: ['tuesday', 'মঙ্গলবার', 'মঙ্গল বার', 'mongolbar', 'mongolbaar', 'mongolbaar'],
+      },
+      {
+        day: 'Wednesday',
+        aliases: ['wednesday', 'বুধবার', 'বুধ বার', 'budhbar', 'budhbaar'],
+      },
+      {
+        day: 'Thursday',
+        aliases: [
+          'thursday',
+          'বৃহস্পতিবার',
+          'বৃহস্পতি বার',
+          'brihoshpotibar',
+          'brihospotibar',
+          'brihospotibar',
+          'brihoshpotibaar',
+          'brihospotibaar',
+        ],
+      },
+      {
+        day: 'Friday',
+        aliases: ['friday', 'শুক্রবার', 'শুক্র বার', 'shukrobar', 'shukrabar', 'shukrobaar'],
+      },
+    ]
 
-    // A lab-group reply must continue the previous routine request instead
-    // of silently changing the requested day to today's day.
+    const explicitWeekday = weekdayAliases.find(({ aliases }) =>
+      aliases.some((alias) => {
+        const isBengali = /[\u0980-\u09FF]/.test(alias)
+
+        if (isBengali) {
+          return lowerText.includes(alias.toLowerCase())
+        }
+
+        return new RegExp(
+          `(^|[^a-z])${escapeRegExp(alias)}([^a-z]|$)`,
+          'i'
+        ).test(lowerText)
+      })
+    )?.day || null
+
+    const explicitWeekly =
+      /\b(weekly|full week|whole week|all days|entire routine|whole routine)\b|সাপ্তাহিক|পুরো সপ্তাহ|সারা সপ্তাহ|সব দিনের রুটিন|পুরো রুটিন/i.test(lowerText)
+
+    const explicitTomorrow =
+      /\b(tomorrow|agamikal|agami kal|kalke|kal)\b|আগামীকাল|আগামী কাল|কালকে/i.test(lowerText)
+
+    const explicitToday =
+      /\b(today|aj|ajke|ajker|aaj|aajke|aajker)\b|আজকে|আজকের|আজ/i.test(lowerText)
+
     const pendingRequest = routinePendingRequestRef.current
+
     const usePendingRequest = Boolean(
       routinePendingRef.current &&
       pendingRequest &&
@@ -341,22 +495,32 @@ function Chatbot({ guestMode = false }) {
 
     const asksWeekly = explicitWeekly || Boolean(usePendingRequest && pendingRequest.asksWeekly)
     const tomorrow = explicitTomorrow || Boolean(usePendingRequest && pendingRequest.tomorrow)
-    const requestedWeekday = explicitWeekday || (usePendingRequest ? pendingRequest.requestedWeekday : null)
+
+    const requestedWeekday = explicitWeekday || (
+      usePendingRequest ? pendingRequest.requestedWeekday : null
+    )
 
     const dateInfo = getDhakaDateInfo(tomorrow ? 1 : 0)
+
     const targetDay = usePendingRequest
       ? pendingRequest.targetDay
       : requestedWeekday || dateInfo.weekday
+
     const currentMinutes = getDhakaCurrentMinutes()
 
     const studentRoutine = routineData
       .filter((course) => course.section === selectedSection)
-      .filter((course) => course.type === 'Theory' || (lab && course.labSection?.toUpperCase() === lab))
-      .sort((a, b) => a.day.localeCompare(b.day) || a.startTime.localeCompare(b.startTime))
+      .filter((course) => course.type === 'Theory' || (
+        lab && course.labSection?.toUpperCase() === lab
+      ))
+      .sort((a, b) =>
+        a.day.localeCompare(b.day) || a.startTime.localeCompare(b.startTime)
+      )
 
     const allLabClassesForSection = routineData.filter(
       (course) => course.section === selectedSection && course.type === 'Lab'
     )
+
     const relevantLabClasses = allLabClassesForSection.filter((course) =>
       asksWeekly || course.day === targetDay
     )
@@ -365,18 +529,26 @@ function Chatbot({ guestMode = false }) {
       const theoryClasses = studentRoutine.filter((course) =>
         asksWeekly || course.day === targetDay
       )
-      const heading = asksWeekly ? `Theory classes for **${selectedSection}**` : `Theory classes for **${selectedSection}** on **${targetDay}**`
+
+      const heading = asksWeekly
+        ? `Theory classes for **${selectedSection}**`
+        : `Theory classes for **${selectedSection}** on **${targetDay}**`
+
       const schedule = theoryClasses.length
-        ? theoryClasses.map((course) => `- **${course.courseCode}** (${course.type}) — ${formatRoutineTime(course.startTime)} to ${formatRoutineTime(course.endTime)}, Room **${course.room}**, Faculty **${course.faculty}**`).join('\n')
+        ? theoryClasses.map((course) =>
+            `- **${course.courseCode}** (${course.type}) — ${formatRoutineTime(course.startTime)} to ${formatRoutineTime(course.endTime)}, Room **${course.room}**, Faculty **${course.faculty}**`
+          ).join('\n')
         : 'No theory classes are scheduled.'
 
       routinePendingRef.current = true
+
       routinePendingRequestRef.current = {
         asksWeekly,
         targetDay,
         tomorrow,
         requestedWeekday,
       }
+
       return `${heading}\n\n${schedule}\n\nThere are also lab classes in the routine, but I need your lab group to identify the correct ones. Your available lab groups are: **${availableLabs.join(', ')}**. Which lab group are you in? You can reply with just the group name, such as **${availableLabs[0] || 'I1'}**.`
     }
 
@@ -387,7 +559,10 @@ function Chatbot({ guestMode = false }) {
     routinePendingRef.current = false
     routinePendingRequestRef.current = null
 
-    const dateLabel = asksWeekly ? 'Weekly routine' : `${targetDay}${tomorrow ? ' (tomorrow)' : requestedWeekday ? '' : ' (today)'}`
+    const dateLabel = asksWeekly
+      ? 'Weekly routine'
+      : `${targetDay}${tomorrow ? ' (tomorrow)' : requestedWeekday ? '' : ' (today)'}`
+
     if (!schedule.length) {
       return `There are no scheduled classes for **${selectedSection}** on **${dateLabel}**${lab ? ` (Lab group ${lab})` : ''}, according to the uploaded routine.`
     }
@@ -398,17 +573,26 @@ function Chatbot({ guestMode = false }) {
         classes: schedule.filter((course) => course.day === day),
       })).filter((group) => group.classes.length)
 
-      return `Here is the weekly routine for **${selectedSection}**${lab ? `, Lab group **${lab}**` : ''}:\n\n${grouped.map((group) => `**${group.day}**\n${group.classes.map((course) => `- **${course.courseCode}** (${course.type}) — ${formatRoutineTime(course.startTime)} to ${formatRoutineTime(course.endTime)}, Room **${course.room}**, Faculty **${course.faculty}**`).join('\n')}`).join('\n\n')}`
+      return `Here is the weekly routine for **${selectedSection}**${lab ? `, Lab group **${lab}**` : ''}:\n\n${grouped.map((group) =>
+        `**${group.day}**\n${group.classes.map((course) =>
+          `- **${course.courseCode}** (${course.type}) — ${formatRoutineTime(course.startTime)} to ${formatRoutineTime(course.endTime)}, Room **${course.room}**, Faculty **${course.faculty}**`
+        ).join('\n')}`
+      ).join('\n\n')}`
     }
 
     const now = currentMinutes
+
     const currentClass = schedule.find((course) => {
       const [startHour, startMinute] = course.startTime.split(':').map(Number)
       const [endHour, endMinute] = course.endTime.split(':').map(Number)
-      return startHour * 60 + startMinute <= now && endHour * 60 + endMinute > now
+
+      return startHour * 60 + startMinute <= now &&
+        endHour * 60 + endMinute > now
     })
+
     const nextClass = schedule.find((course) => {
       const [hour, minute] = course.startTime.split(':').map(Number)
+
       return hour * 60 + minute > now
     })
 
@@ -417,10 +601,15 @@ function Chatbot({ guestMode = false }) {
     ).join('\n')
 
     let status = ''
+
     if (!tomorrow && !requestedWeekday) {
-      if (currentClass) status = `\n\n**Currently ongoing:** ${currentClass.courseCode} in Room ${currentClass.room}.`
-      else if (nextClass) status = `\n\n**Next class:** ${nextClass.courseCode} at ${formatRoutineTime(nextClass.startTime)} in Room ${nextClass.room}.`
-      else status = '\n\nYou have no more classes scheduled for today.'
+      if (currentClass) {
+        status = `\n\n**Currently ongoing:** ${currentClass.courseCode} in Room ${currentClass.room}.`
+      } else if (nextClass) {
+        status = `\n\n**Next class:** ${nextClass.courseCode} at ${formatRoutineTime(nextClass.startTime)} in Room ${nextClass.room}.`
+      } else {
+        status = '\n\nYou have no more classes scheduled for today.'
+      }
     }
 
     return `Here is your class routine for **${selectedSection}**${lab ? ` (Lab group ${lab})` : ''} on **${dateLabel}**:\n\n${classLines}${status}`
@@ -549,7 +738,7 @@ function Chatbot({ guestMode = false }) {
     setAssistantStatus('thinking')
 
     const userMessage = {
-      id: Date.now(),
+      id: crypto.randomUUID(),
       role: 'user',
       content: trimmedQuestion,
     }
@@ -559,7 +748,9 @@ function Chatbot({ guestMode = false }) {
     try {
       const replyLanguage = getReplyLanguage(trimmedQuestion)
       replyLanguageRef.current = replyLanguage
+
       const routineAnswer = await getRoutineAnswer(trimmedQuestion)
+
       const response = routineAnswer
         ? null
         : await api.post('/chatbot/chat/', {
@@ -568,7 +759,7 @@ function Chatbot({ guestMode = false }) {
           })
 
       const assistantMessage = {
-        id: Date.now() + 1,
+        id: crypto.randomUUID(),
         role: 'assistant',
         content: routineAnswer
           ? localizeRoutineAnswer(routineAnswer, replyLanguage)
@@ -623,7 +814,7 @@ function Chatbot({ guestMode = false }) {
     const audioUrl = URL.createObjectURL(audioBlob)
     audioUrlsRef.current.add(audioUrl)
 
-    const messageId = Date.now()
+    const messageId = crypto.randomUUID()
 
     setMessages((previous) => [
       ...previous,
@@ -691,9 +882,12 @@ function Chatbot({ guestMode = false }) {
       )
 
       const chatStartTime = performance.now()
+
       const replyLanguage = getReplyLanguage(transcription)
       replyLanguageRef.current = replyLanguage
+
       const routineAnswer = await getRoutineAnswer(transcription)
+
       const chatResponse = routineAnswer
         ? null
         : await api.post('/chatbot/chat/', {
@@ -716,7 +910,7 @@ function Chatbot({ guestMode = false }) {
       )
 
       const assistantMessage = {
-        id: Date.now() + 1,
+        id: crypto.randomUUID(),
         role: 'assistant',
         content: routineAnswer
           ? localizeRoutineAnswer(routineAnswer, replyLanguage)
@@ -784,9 +978,7 @@ function Chatbot({ guestMode = false }) {
       !navigator.mediaDevices?.getUserMedia ||
       !window.MediaRecorder
     ) {
-      setError(
-        'Audio recording is not supported by this browser.'
-      )
+      setError('Audio recording is not supported by this browser.')
       return
     }
 
@@ -843,6 +1035,7 @@ function Chatbot({ guestMode = false }) {
       }
 
       recorder.start()
+
       setRecording(true)
       setAssistantStatus('listening')
     } catch (err) {
@@ -884,6 +1077,7 @@ function Chatbot({ guestMode = false }) {
     setQuestion('')
     setError('')
     setAssistantStatus('idle')
+
     routinePendingRef.current = false
     routinePendingRequestRef.current = null
     routineSessionRef.current = { batch: '', section: '', lab: '' }
@@ -893,6 +1087,7 @@ function Chatbot({ guestMode = false }) {
 
   const handleLogout = () => {
     stopSpeaking()
+
     routinePendingRef.current = false
     routinePendingRequestRef.current = null
 
