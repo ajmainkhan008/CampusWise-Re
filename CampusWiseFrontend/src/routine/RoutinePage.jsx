@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CampusWiseLogo from "../components/CampusWiseLogo";
+import api from "../services/api";
 
 import {
   days,
@@ -84,6 +85,30 @@ function ClassCard({ course, compact = false }) {
   );
 }
 
+// Match the profile section to Excel section labels (e.g. E + batch 44 -> 44-E).
+// Never choose an unrelated section as a default.
+const matchProfileSection = (profile) => {
+  const rawSection = String(profile?.section ?? "").trim().toUpperCase();
+  const rawBatch = String(profile?.batch ?? "").trim().toUpperCase();
+  if (!rawSection) return "";
+
+  const candidates = [rawSection];
+  if (rawBatch) {
+    candidates.push(`${rawBatch}-${rawSection}`);
+  }
+  return sections.find((item) =>
+    candidates.includes(String(item).trim().toUpperCase())
+  ) || "";
+};
+
+const matchProfileLab = (section, profile) => {
+  const rawLab = String(profile?.lab_section ?? "").trim().toUpperCase();
+  if (!section || !rawLab) return "";
+  return (labSections[section] || []).find(
+    (item) => String(item).trim().toUpperCase() === rawLab
+  ) || "";
+};
+
 // =====================================
 // MAIN ROUTINE PAGE
 // =====================================
@@ -91,18 +116,51 @@ function ClassCard({ course, compact = false }) {
 export default function RoutinePage() {
   const navigate = useNavigate();
 
-  // The real Excel uses batch-sections (e.g. 44-E), not just A-P.
-  // Choose a valid initial pair from RoutineData.js.
-  const initialSection = sections.includes("44-E")
-    ? "44-E"
-    : sections[0] || "";
-  const initialLab = labSections[initialSection]?.[0] || "";
+  // No hardcoded section/lab: load the signed-in student's profile.
+  const [section, setSection] = useState("");
+  const [lab, setLab] = useState("");
+  const [activeSection, setActiveSection] = useState("");
+  const [activeLab, setActiveLab] = useState("");
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileNotice, setProfileNotice] = useState("");
 
-  const [section, setSection] = useState(initialSection);
-  const [lab, setLab] = useState(initialLab);
+  useEffect(() => {
+    let cancelled = false;
 
-  const [activeSection, setActiveSection] = useState(initialSection);
-  const [activeLab, setActiveLab] = useState(initialLab);
+    const loadMyRoutine = async () => {
+      try {
+        const response = await api.get("/auth/me/");
+        if (cancelled) return;
+
+        const mySection = matchProfileSection(response.data);
+        const myLab = matchProfileLab(mySection, response.data);
+        setSection(mySection);
+        setLab(myLab);
+        setActiveSection(mySection);
+        setActiveLab(myLab);
+
+        if (!mySection) {
+          setProfileNotice("Your profile section does not match an available routine. Update your profile or choose a section below.");
+        } else if (!myLab) {
+          setProfileNotice("Your profile lab group is missing or not listed for this section. Choose a lab group below if needed.");
+        } else {
+          setProfileNotice("");
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (err.response?.status === 401) {
+          navigate("/");
+          return;
+        }
+        setProfileNotice("Could not load your profile. Please refresh the page or choose a section manually.");
+      } finally {
+        if (!cancelled) setProfileLoading(false);
+      }
+    };
+
+    loadMyRoutine();
+    return () => { cancelled = true; };
+  }, [navigate]);
 
   // View options
   const [view, setView] = useState("grid");
@@ -132,6 +190,7 @@ export default function RoutinePage() {
   // =====================================
 
   const routine = useMemo(() => {
+    if (!activeSection) return [];
     return getStudentRoutine(
       activeSection,
       activeLab
@@ -228,6 +287,8 @@ export default function RoutinePage() {
   // =====================================
 
   const applyRoutine = () => {
+    if (!section) return;
+    setProfileNotice("");
     setActiveSection(section);
     setActiveLab((labSections[section] || []).includes(lab) ? lab : "");
     setSearch("");
@@ -437,6 +498,12 @@ export default function RoutinePage() {
             </div>
           </div>
 
+          {profileNotice && (
+            <p role="status" style={{ margin: "0 0 12px", color: "#a15c00" }}>
+              {profileNotice}
+            </p>
+          )}
+
           <div className="cw-selector-form">
 
             <label>
@@ -444,12 +511,14 @@ export default function RoutinePage() {
 
               <select
                 value={section}
+                disabled={profileLoading}
                 onChange={(e) =>
                   changeSection(
                     e.target.value
                   )
                 }
               >
+                <option value="">{profileLoading ? "Loading your section..." : "Select a section"}</option>
                 {sections.map((item) => (
                   <option
                     key={item}
@@ -467,10 +536,12 @@ export default function RoutinePage() {
 
               <select
                 value={lab}
+                disabled={profileLoading || !section}
                 onChange={(e) =>
                   setLab(e.target.value)
                 }
               >
+                <option value="">Select a lab group</option>
                 {!(labSections[section] || []).length && (
                   <option value="">No lab group listed</option>
                 )}
@@ -492,6 +563,7 @@ export default function RoutinePage() {
               type="button"
               className="cw-primary-button"
               onClick={applyRoutine}
+              disabled={profileLoading || !section}
             >
               Apply →
             </button>
