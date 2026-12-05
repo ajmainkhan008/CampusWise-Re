@@ -262,19 +262,65 @@ function Chatbot({ guestMode = false }) {
     return studentProfileRequestRef.current
   }
 
+  // Get the correct calendar date in Dhaka, including tomorrow.
   const getDhakaDateInfo = (offsetDays = 0) => {
-    const date = new Date()
-    date.setDate(date.getDate() + offsetDays)
+    const now = new Date()
+
+    const dhakaDateParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now)
+
+    const values = Object.fromEntries(
+      dhakaDateParts.map((part) => [part.type, part.value])
+    )
+
+    const targetDate = new Date(Date.UTC(
+      Number(values.year),
+      Number(values.month) - 1,
+      Number(values.day) + offsetDays
+    ))
 
     const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Dhaka',
+      timeZone: 'UTC',
       weekday: 'long',
       year: 'numeric',
       month: 'long',
       day: 'numeric',
-    }).formatToParts(date)
+    }).formatToParts(targetDate)
 
-    return Object.fromEntries(parts.map((part) => [part.type, part.value]))
+    return Object.fromEntries(
+      parts.map((part) => [part.type, part.value])
+    )
+  }
+
+  // Normalize weekday names from the routine JSON.
+  const normalizeRoutineDay = (value) => {
+    const day = String(value || '').trim().toLowerCase()
+
+    const dayAliases = {
+      saturday: 'Saturday',
+      sat: 'Saturday',
+      sunday: 'Sunday',
+      sun: 'Sunday',
+      monday: 'Monday',
+      mon: 'Monday',
+      tuesday: 'Tuesday',
+      tue: 'Tuesday',
+      tues: 'Tuesday',
+      wednesday: 'Wednesday',
+      wed: 'Wednesday',
+      thursday: 'Thursday',
+      thu: 'Thursday',
+      thur: 'Thursday',
+      thurs: 'Thursday',
+      friday: 'Friday',
+      fri: 'Friday',
+    }
+
+    return dayAliases[day] || String(value || '').trim()
   }
 
   const getDhakaCurrentMinutes = () => {
@@ -304,11 +350,32 @@ function Chatbot({ guestMode = false }) {
     const text = messageText.trim()
     const lowerText = text.toLowerCase()
 
-    // Recognize routine questions in English, Bengali, and Banglish.
+    // Detect actual routine-related questions.
     const routineIntent =
-      /\b(routine|timetable|class(?:es)?|lecture|lab|schedule|today|tomorrow|next class|weekly|saturday|sunday|monday|tuesday|wednesday|thursday|friday)\b|আজ|আজকে|আজকের|আগামীকাল|কাল|সোমবার|মঙ্গলবার|বুধবার|বৃহস্পতিবার|শুক্রবার|শনিবার|রবিবার|ক্লাস|রুটিন|ল্যাব|\b(amar|amr|aj|ajker|aaj|aajker|kal|kalke|agami|kobe|koyta|koto|ache|ase|hobe|dekhao|dekhaw|shomoy|somoy|shonibar|shanibar|robibar|shombar|sombar|mongolbar|budhbar|brihoshpotibar|brihospotibar|shukrobar|shukrabar)\b/i.test(text)
+      /\b(routine|timetable|class(?:es)?|lecture|lab|next class|weekly)\b|রুটিন|ক্লাস|ল্যাব/i.test(text) ||
+      /\b(ajker|aajker|kalke|klker|kalker|agamikal|agami kal|today|tomorrow)\b/i.test(text)
 
-    if (!routineIntent && !routinePendingRef.current) return null
+    // Only continue a pending routine conversation when the user
+    // actually provides batch, section, or lab-group information.
+    const isPendingRoutineReply =
+      routinePendingRef.current &&
+      (
+        /^(?:lab(?:\s*group)?\s*)?[A-Z]{1,3}\d{1,2}$/i.test(text.trim()) ||
+        /\bbatch\s*[:#-]?\s*[A-Z0-9]{1,4}\b/i.test(text) ||
+        /\bsection\s*[:#-]?\s*[A-Z]{1,4}\b/i.test(text) ||
+        /\b\d{2,3}\s*[-–]\s*[A-Z]{1,4}\b/i.test(text) ||
+        /\b\d{2,3}\s+[A-Z]{1,3}\d{1,2}\b/i.test(text)
+      )
+
+    // Event and internship questions must never be handled as routine questions.
+    const asksAboutOtherFeatures =
+      /\b(events?|internships?|internship opportunities|announcements?)\b/i.test(text)
+
+    if (!routineIntent || asksAboutOtherFeatures) {
+      if (!isPendingRoutineReply) {
+        return null
+      }
+    }
 
     if (guestMode) {
       routinePendingRef.current = false
@@ -477,7 +544,7 @@ function Chatbot({ guestMode = false }) {
       /\b(weekly|full week|whole week|all days|entire routine|whole routine)\b|সাপ্তাহিক|পুরো সপ্তাহ|সারা সপ্তাহ|সব দিনের রুটিন|পুরো রুটিন/i.test(lowerText)
 
     const explicitTomorrow =
-      /\b(tomorrow|agamikal|agami kal|kalke|kal)\b|আগামীকাল|আগামী কাল|কালকে/i.test(lowerText)
+      /\b(tomorrow|agamikal|agami kal|kalke|kal|klker|kalker|kal er)\b|আগামীকাল|আগামী কাল|কালকে/i.test(lowerText)
 
     const explicitToday =
       /\b(today|aj|ajke|ajker|aaj|aajke|aajker)\b|আজকে|আজকের|আজ/i.test(lowerText)
@@ -508,17 +575,26 @@ function Chatbot({ guestMode = false }) {
 
     const currentMinutes = getDhakaCurrentMinutes()
 
-    const studentRoutine = routineData
+    // Normalize weekday values before comparing routine records.
+    const normalizedRoutineData = routineData.map((course) => ({
+      ...course,
+      day: normalizeRoutineDay(course.day),
+    }))
+
+    const studentRoutine = normalizedRoutineData
       .filter((course) => course.section === selectedSection)
       .filter((course) => course.type === 'Theory' || (
         lab && course.labSection?.toUpperCase() === lab
       ))
       .sort((a, b) =>
-        a.day.localeCompare(b.day) || a.startTime.localeCompare(b.startTime)
+        days.indexOf(a.day) - days.indexOf(b.day) ||
+        a.startTime.localeCompare(b.startTime)
       )
 
-    const allLabClassesForSection = routineData.filter(
-      (course) => course.section === selectedSection && course.type === 'Lab'
+    const allLabClassesForSection = normalizedRoutineData.filter(
+      (course) =>
+        course.section === selectedSection &&
+        course.type === 'Lab'
     )
 
     const relevantLabClasses = allLabClassesForSection.filter((course) =>
@@ -1405,7 +1481,7 @@ function Chatbot({ guestMode = false }) {
           </div>
         </div>
 
-        <div className="border-t border-slate-200 bg-white px-4 py-4 transition-colors dark:border-slate-800 dark:bg-slate-900 md:px-6">
+        <div className="border-t border-slate-200 bg-white px-4 py-4 transition-colors dark:border-slate-800 dark:bg-slate-900">
 
           <div className="mx-auto mb-3 flex max-w-3xl items-center justify-center gap-2">
 
