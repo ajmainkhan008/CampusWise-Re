@@ -76,6 +76,7 @@ class Student(models.Model):
     department = models.CharField(max_length=100, blank=True)
     batch = models.CharField(max_length=30, blank=True)
     section = models.CharField(max_length=30, blank=True)
+    lab_section = models.CharField(max_length=30, blank=True)
 
     profile_image = models.ImageField(
         upload_to='student_profiles/',

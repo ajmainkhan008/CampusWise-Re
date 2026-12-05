@@ -16,6 +16,7 @@ function Profile() {
     department: '',
     batch: '',
     section: '',
+    lab_section: '',
     profile_image: null,
   })
 
@@ -72,6 +73,7 @@ function Profile() {
       formData.append('department', profile.department)
       formData.append('batch', profile.batch)
       formData.append('section', profile.section)
+      formData.append('lab_section', profile.lab_section)
 
       if (image) {
         formData.append('profile_image', image)
@@ -370,6 +372,20 @@ function Profile() {
                     name="section"
                     value={profile.section ?? ''}
                     onChange={handleChange}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="profile-lab-section" className={labelClass}>
+                    Lab Section
+                  </label>
+                  <input
+                    id="profile-lab-section"
+                    name="lab_section"
+                    value={profile.lab_section ?? ''}
+                    onChange={handleChange}
+                    placeholder="Enter your lab section"
                     className={inputClass}
                   />
                 </div>

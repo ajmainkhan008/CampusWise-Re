@@ -175,6 +175,7 @@ class StudentProfileSerializer(serializers.ModelSerializer):
             'department',
             'batch',
             'section',
+            'lab_section',
             'profile_image',
             'role',
             'is_superuser',

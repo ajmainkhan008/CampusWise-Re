@@ -398,7 +398,7 @@ function Chatbot({ guestMode = false }) {
 
     let batch = batchMatch?.[1] || combinedSectionMatch?.[1] || compactBatchLabMatch?.[1] || session.batch || profile?.batch || ''
     let section = sectionMatch?.[1] || combinedSectionMatch?.[2] || session.section || profile?.section || ''
-    let lab = labPhraseMatch?.[1] || compactBatchLabMatch?.[2] || session.lab || ''
+    let lab = labPhraseMatch?.[1] || compactBatchLabMatch?.[2] || session.lab || profile?.lab_section || ''
 
     batch = String(batch || '').trim()
     section = String(section || '').trim().toUpperCase()
