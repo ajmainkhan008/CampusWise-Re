@@ -1,3 +1,4 @@
+
 from django.urls import path
 
 from rest_framework_simplejwt.views import (
@@ -24,6 +25,7 @@ from .views import (
     InternshipAdminManageView,
     InternshipAdminDetailManageView,
     InternshipAdminHistoryView,
+    GmailInternshipSyncView,
 
     InternshipListView,
     InternshipDetailView,
@@ -42,6 +44,12 @@ from .views import (
 
     # Admin routine synchronization
     AdminRoutineSyncView,
+)
+
+# Gmail integration
+from .gmail_views import (
+    GmailConnectView,
+    GmailCallbackView,
 )
 
 
@@ -95,6 +103,23 @@ urlpatterns = [
 
     # Admin routine synchronization
     path('routine/admin/sync/', AdminRoutineSyncView.as_view(), name='admin_routine_sync'),
+
+    # Gmail integration
+    path(
+        'integrations/gmail/connect/',
+        GmailConnectView.as_view(),
+        name='gmail_connect'
+    ),
+    path(
+        'integrations/gmail/callback/',
+        GmailCallbackView.as_view(),
+        name='gmail_callback'
+    ),
+    path(
+        'integrations/gmail/sync/',
+        GmailInternshipSyncView.as_view(),
+        name='gmail_sync'
+    ),
 
     # Student internship endpoints
     path('events/', StudentEventListView.as_view(), name='student_event_list'),

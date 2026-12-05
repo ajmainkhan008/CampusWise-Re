@@ -36,8 +36,9 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
     'corsheaders',
-    'core',
+    'core.internapps.CoreConfig',
     'chatbot',
+    'django_apscheduler',
 ]
 
 
@@ -161,5 +162,8 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # Default Primary Key
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# Admin Registration
 
 ADMIN_REGISTRATION_CODE = os.getenv('ADMIN_REGISTRATION_CODE', '')

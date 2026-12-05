@@ -2,6 +2,7 @@
 import subprocess
 import sys
 from pathlib import Path
+from datetime import timedelta
 
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
@@ -16,7 +17,6 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.db.models import Q, Count
-from datetime import timedelta
 
 from .serializers import (
     RegisterSerializer,
@@ -51,6 +51,9 @@ from services.gemini_extraction import (
     extract_internship_with_gemini,
     sanitize_input_text,
 )
+
+from services.gmail_sync import sync_gmail_internships
+
 from .event_import import (
     OFFICIAL_EVENT_SOURCES,
     collect_official_event_sources,
@@ -320,6 +323,7 @@ class StudentEventListView(APIView):
         now = timezone.now()
         retention_cutoff = now - timedelta(days=30)
         display_cutoff = now - timedelta(hours=24)
+
         events = Event.objects.filter(
             is_published=True,
             approved_at__isnull=False,
@@ -328,7 +332,9 @@ class StudentEventListView(APIView):
             Q(ends_at__gte=display_cutoff)
             | Q(ends_at__isnull=True, date__gte=display_cutoff)
         ).order_by('date')
+
         serializer = StudentEventSerializer(events, many=True)
+
         return Response(serializer.data)
 
 
@@ -338,6 +344,7 @@ class EventAdminListView(APIView):
     def get(self, request):
         events = Event.objects.all().order_by('-date')
         serializer = EventSerializer(events, many=True)
+
         return Response(serializer.data)
 
     def post(self, request):
@@ -345,10 +352,12 @@ class EventAdminListView(APIView):
 
         if serializer.is_valid():
             event = serializer.save()
+
             if event.is_published:
                 event.approved_by = request.user
                 event.approved_at = timezone.now()
                 event.save(update_fields=['approved_by', 'approved_at'])
+
             return Response(
                 EventSerializer(event).data,
                 status=status.HTTP_201_CREATED
@@ -365,6 +374,7 @@ class EventAdminDetailView(APIView):
 
     def patch(self, request, event_id):
         event = get_object_or_404(Event, pk=event_id)
+
         serializer = EventSerializer(
             event,
             data=request.data,
@@ -373,10 +383,12 @@ class EventAdminDetailView(APIView):
 
         if serializer.is_valid():
             event = serializer.save()
+
             if event.is_published and event.approved_at is None:
                 event.approved_by = request.user
                 event.approved_at = timezone.now()
                 event.save(update_fields=['approved_by', 'approved_at'])
+
             return Response(serializer.data)
 
         return Response(
@@ -400,10 +412,12 @@ class EventImportDraftListView(APIView):
     def get(self, request):
         drafts = EventImportDraft.objects.all()
         serializer = EventImportDraftSerializer(drafts, many=True)
+
         return Response(serializer.data)
 
     def post(self, request):
         source = request.data.get('source') or 'manual'
+
         if source not in {'manual', *OFFICIAL_EVENT_SOURCES.keys()}:
             return Response(
                 {'source': 'Choose a supported official source or manual import.'},
@@ -411,26 +425,31 @@ class EventImportDraftListView(APIView):
             )
 
         raw_text = request.data.get('raw_text') or request.data.get('post_text', '')
+
         if not isinstance(raw_text, str):
             return Response(
                 {'raw_text': 'Post text must be plain text.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
         if len(raw_text) > 20000:
             return Response(
                 {'raw_text': 'Post text must be 20,000 characters or fewer.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
         source_url = (
             request.data.get('source_url')
             or OFFICIAL_EVENT_SOURCES.get(source, '')
         )
+
         if source_url:
             if not isinstance(source_url, str) or len(source_url) > 1000:
                 return Response(
                     {'source_url': 'Source URL must be 1,000 characters or fewer.'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
+
             try:
                 URLValidator()(source_url)
             except ValidationError:
@@ -446,11 +465,13 @@ class EventImportDraftListView(APIView):
                 source_url=source_url,
                 created_by=request.user,
             )
+
         except ValueError as error:
             return Response(
                 {'raw_text': str(error)},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
         return Response(
             EventImportDraftSerializer(draft).data,
             status=status.HTTP_201_CREATED
@@ -462,20 +483,27 @@ class EventImportDraftDetailView(APIView):
 
     def patch(self, request, draft_id):
         draft = get_object_or_404(EventImportDraft, pk=draft_id)
+
         if draft.status != 'pending':
             return Response(
                 {'detail': 'Only pending event drafts can be edited.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
         serializer = EventImportDraftSerializer(
             draft,
             data=request.data,
             partial=True
         )
+
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
 
 class EventImportDraftApproveView(APIView):
@@ -487,33 +515,41 @@ class EventImportDraftApproveView(APIView):
                 EventImportDraft.objects.select_for_update(),
                 pk=draft_id
             )
+
             if draft.status != 'pending':
                 return Response(
                     {'detail': 'Only pending event drafts can be approved.'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
+
             if not draft.title.strip() or not draft.description.strip():
                 return Response(
                     {'title': 'A title and description are required before approval.'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
+
             if not draft.starts_at:
                 return Response(
                     {'date': 'Set an event date before approving this draft.'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
+
             if draft.ends_at and draft.ends_at <= draft.starts_at:
                 return Response(
                     {'ends_at': 'The event end time must be after its start.'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
+
             duplicate_query = Q(deduplication_key=draft.deduplication_key)
+
             if draft.source_item_id:
                 duplicate_query |= Q(
                     source_name=draft.source_name,
                     source_item_id=draft.source_item_id,
                 )
+
             duplicate = Event.objects.filter(duplicate_query).first()
+
             if duplicate:
                 return Response(
                     {'detail': 'A matching event already exists; review that event instead.'},
@@ -521,6 +557,7 @@ class EventImportDraftApproveView(APIView):
                 )
 
             approved_at = timezone.now()
+
             event = Event.objects.create(
                 title=draft.title,
                 description=draft.description,
@@ -538,15 +575,24 @@ class EventImportDraftApproveView(APIView):
                 approved_by=request.user,
                 approved_at=approved_at,
             )
+
             draft.status = 'approved'
             draft.event = event
             draft.reviewed_by = request.user
             draft.reviewed_at = approved_at
+
             draft.save(update_fields=[
-                'status', 'event', 'reviewed_by', 'reviewed_at', 'updated_at',
+                'status',
+                'event',
+                'reviewed_by',
+                'reviewed_at',
+                'updated_at',
             ])
 
-        return Response(EventSerializer(event).data, status=status.HTTP_200_OK)
+        return Response(
+            EventSerializer(event).data,
+            status=status.HTTP_200_OK
+        )
 
 
 class EventImportDraftRejectView(APIView):
@@ -554,19 +600,28 @@ class EventImportDraftRejectView(APIView):
 
     def post(self, request, draft_id):
         draft = get_object_or_404(EventImportDraft, pk=draft_id)
+
         if draft.status != 'pending':
             return Response(
                 {'detail': 'Only pending event drafts can be rejected.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
         draft.status = 'rejected'
-        draft.rejection_reason = str(request.data.get('reason') or '').strip()
+        draft.rejection_reason = str(
+            request.data.get('reason') or ''
+        ).strip()
         draft.reviewed_by = request.user
         draft.reviewed_at = timezone.now()
+
         draft.save(update_fields=[
-            'status', 'rejection_reason', 'reviewed_by',
-            'reviewed_at', 'updated_at',
+            'status',
+            'rejection_reason',
+            'reviewed_by',
+            'reviewed_at',
+            'updated_at',
         ])
+
         return Response(EventImportDraftSerializer(draft).data)
 
 
@@ -575,11 +630,17 @@ class EventCollectionView(APIView):
 
     def get(self, request):
         logs = CollectionLog.objects.all()[:50]
-        return Response(CollectionLogSerializer(logs, many=True).data)
+
+        return Response(
+            CollectionLogSerializer(logs, many=True).data
+        )
 
     def post(self, request):
         logs = collect_official_event_sources()
-        return Response(CollectionLogSerializer(logs, many=True).data)
+
+        return Response(
+            CollectionLogSerializer(logs, many=True).data
+        )
 
 
 # ==========================================
@@ -642,9 +703,11 @@ class InternshipImportView(APIView):
     def post(self, request):
         email_subject = request.data.get('email_subject', '').strip()
         sender_email = request.data.get('sender_email', '').strip()
+
         original_email_content = request.data.get(
             'original_email_content', ''
         ).strip()
+
         source_link = request.data.get('source_link', '').strip()
         allow_duplicate = request.data.get('allow_duplicate', False)
 
@@ -708,6 +771,45 @@ class InternshipImportView(APIView):
         )
 
 
+# ==========================================
+# GMAIL INTERNSHIP SYNCHRONIZATION
+# ==========================================
+
+class GmailInternshipSyncView(APIView):
+    permission_classes = [IsAdminUserRole]
+
+    def post(self, request):
+        try:
+            result = sync_gmail_internships(request.user)
+
+            return Response(
+                result,
+                status=status.HTTP_200_OK
+            )
+
+        except FileNotFoundError:
+            return Response(
+                {
+                    'error': 'Gmail is not connected. Connect Gmail first.'
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        except Exception as exc:
+            print(
+                'GMAIL SYNC ERROR:',
+                type(exc).__name__,
+                str(exc)
+            )
+
+            return Response(
+                {
+                    'error': 'Gmail synchronization failed. Check the backend terminal.'
+                },
+                status=status.HTTP_502_BAD_GATEWAY
+            )
+
+
 class InternshipDraftListView(APIView):
     permission_classes = [IsAdminUserRole]
 
@@ -727,6 +829,7 @@ class InternshipDraftDetailView(APIView):
     def get(self, request, import_id):
         try:
             draft = InternshipImport.objects.get(pk=import_id)
+
         except InternshipImport.DoesNotExist:
             return Response(
                 {'error': 'Draft not found.'},
@@ -740,6 +843,7 @@ class InternshipDraftDetailView(APIView):
     def patch(self, request, import_id):
         try:
             draft = InternshipImport.objects.get(pk=import_id)
+
         except InternshipImport.DoesNotExist:
             return Response(
                 {'error': 'Draft not found.'},
@@ -780,6 +884,7 @@ class InternshipDraftApproveView(APIView):
     def post(self, request, import_id):
         try:
             draft = InternshipImport.objects.get(pk=import_id)
+
         except InternshipImport.DoesNotExist:
             return Response(
                 {'error': 'Draft not found.'},
@@ -877,7 +982,10 @@ class InternshipDraftApproveView(APIView):
             context={'request': request}
         )
 
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
 
 
 class InternshipDraftRejectView(APIView):
@@ -886,6 +994,7 @@ class InternshipDraftRejectView(APIView):
     def post(self, request, import_id):
         try:
             draft = InternshipImport.objects.get(pk=import_id)
+
         except InternshipImport.DoesNotExist:
             return Response(
                 {'error': 'Draft not found.'},
@@ -956,6 +1065,7 @@ class InternshipAdminDetailManageView(APIView):
     def patch(self, request, internship_id):
         try:
             internship = Internship.objects.get(pk=internship_id)
+
         except Internship.DoesNotExist:
             return Response(
                 {'error': 'Internship not found.'},
@@ -989,6 +1099,7 @@ class InternshipAdminDetailManageView(APIView):
     def delete(self, request, internship_id):
         try:
             internship = Internship.objects.get(pk=internship_id)
+
         except Internship.DoesNotExist:
             return Response(
                 {'error': 'Internship not found.'},
@@ -1042,6 +1153,7 @@ class InternshipListView(APIView):
 
         if status_filter == 'open':
             queryset = queryset.filter(status='open')
+
         elif status_filter == 'closed':
             queryset = queryset.filter(status='closed')
 
@@ -1079,6 +1191,7 @@ class InternshipListView(APIView):
                 'application_deadline',
                 '-published_at'
             )
+
         else:
             queryset = queryset.order_by(
                 '-published_at',
@@ -1103,6 +1216,7 @@ class InternshipDetailView(APIView):
                 pk=internship_id,
                 visibility='students'
             )
+
         except Internship.DoesNotExist:
             return Response(
                 {'error': 'Internship not found.'},
@@ -1125,6 +1239,7 @@ class InternshipBookmarkToggleView(APIView):
     def post(self, request, internship_id):
         try:
             internship = Internship.objects.get(pk=internship_id)
+
         except Internship.DoesNotExist:
             return Response(
                 {'error': 'Internship not found.'},
@@ -1144,6 +1259,7 @@ class InternshipBookmarkToggleView(APIView):
     def delete(self, request, internship_id):
         try:
             internship = Internship.objects.get(pk=internship_id)
+
         except Internship.DoesNotExist:
             return Response(
                 {'error': 'Internship not found.'},
@@ -1179,7 +1295,10 @@ class InternshipBookmarkListView(APIView):
             student=request.user
         ).select_related('internship')
 
-        internships = [bookmark.internship for bookmark in bookmarks]
+        internships = [
+            bookmark.internship
+            for bookmark in bookmarks
+        ]
 
         serializer = InternshipSerializer(
             internships,
@@ -1198,8 +1317,6 @@ class APIHomeView(APIView):
             'message': 'CampusWise API is running',
             'status': 'success'
         })
-
-
 
 
 # ==========================================
@@ -1232,18 +1349,22 @@ class AdminRoutineSyncView(APIView):
                 timeout=300,
                 check=False,
             )
+
         except subprocess.TimeoutExpired as exc:
             output_parts = []
+
             if exc.stdout:
                 output_parts.append(
                     exc.stdout.decode('utf-8', errors='replace')
                     if isinstance(exc.stdout, bytes) else exc.stdout
                 )
+
             if exc.stderr:
                 output_parts.append(
                     exc.stderr.decode('utf-8', errors='replace')
                     if isinstance(exc.stderr, bytes) else exc.stderr
                 )
+
             return Response(
                 {
                     'message': 'Routine synchronization timed out after 5 minutes.',
@@ -1251,6 +1372,7 @@ class AdminRoutineSyncView(APIView):
                 },
                 status=status.HTTP_504_GATEWAY_TIMEOUT
             )
+
         except Exception as exc:
             return Response(
                 {'message': f'Could not start routine synchronization: {exc}'},
@@ -1258,7 +1380,9 @@ class AdminRoutineSyncView(APIView):
             )
 
         output = '\\n'.join(
-            part for part in [result.stdout.strip(), result.stderr.strip()] if part
+            part
+            for part in [result.stdout.strip(), result.stderr.strip()]
+            if part
         )
 
         if result.returncode == 0:

@@ -32,6 +32,10 @@ function AdminInternships() {
   const [importing, setImporting] = useState(false)
   const [duplicateWarning, setDuplicateWarning] = useState(null)
 
+  // Gmail connection and synchronization states
+  const [gmailConnecting, setGmailConnecting] = useState(false)
+  const [gmailSyncing, setGmailSyncing] = useState(false)
+
   const [selectedDraft, setSelectedDraft] = useState(null)
   const [reviewFields, setReviewFields] = useState({
     company_name: '',
@@ -93,6 +97,73 @@ function AdminInternships() {
     loadTabData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab])
+
+  // Connect Gmail using the authenticated admin account
+  const handleConnectGmail = async () => {
+    setGmailConnecting(true)
+    setError('')
+    setSuccessMsg('')
+
+    try {
+      const res = await api.get('/integrations/gmail/connect/')
+
+      if (res.data?.authorization_url) {
+        window.location.href = res.data.authorization_url
+      } else {
+        setError('Could not generate Google authorization URL.')
+        setGmailConnecting(false)
+      }
+    } catch (err) {
+      console.error('Gmail connection error:', err)
+
+      setError(
+        err.response?.data?.error ||
+        'Failed to connect Gmail. Please try again.'
+      )
+
+      setGmailConnecting(false)
+    }
+  }
+
+  // Synchronize emails from the DIU SWE mailing list
+  const handleSyncGmail = async () => {
+    setGmailSyncing(true)
+    setError('')
+    setSuccessMsg('')
+
+    try {
+      const res = await api.post('/integrations/gmail/sync/')
+      const data = res.data
+
+      setSuccessMsg(
+        `Gmail synchronization completed! ` +
+        `Emails checked: ${data.emails_checked}. ` +
+        `New internship drafts created: ${data.drafts_created}. ` +
+        `Duplicates skipped: ${data.duplicates_skipped}. ` +
+        `Non-internship emails skipped: ${data.non_internships_skipped}. ` +
+        `Unreliable extractions skipped: ${data.unreliable_extractions_skipped}.`
+      )
+
+      // Refresh dashboard statistics
+      await loadStats()
+
+      // Refresh pending drafts if the admin is viewing that tab
+      if (activeTab === 'pending') {
+        const draftsRes = await api.get('/internships/admin/drafts/')
+        setDrafts(draftsRes.data || [])
+      }
+
+    } catch (err) {
+      console.error('Gmail synchronization error:', err)
+
+      setError(
+        err.response?.data?.error ||
+        'Gmail synchronization failed. Please check the backend terminal.'
+      )
+    } finally {
+      setGmailSyncing(false)
+    }
+  }
 
   const handleImportSubmit = async (e, allowDuplicate = false) => {
     if (e) e.preventDefault()
@@ -417,7 +488,7 @@ function AdminInternships() {
               Admin Workflow Shortcuts
             </h3>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Import emails from Career Development Center (CDC), review AI extractions, or manage published postings.
+              Import CDC notices, synchronize DIU SWE mailing list emails, review AI extractions, or manage published postings.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-4">
@@ -441,6 +512,26 @@ function AdminInternships() {
               >
                 📋 Manage Published Listings
               </button>
+
+              <button
+                onClick={handleConnectGmail}
+                disabled={gmailConnecting || gmailSyncing}
+                className="rounded-xl bg-red-600 px-6 py-3 font-semibold text-white shadow transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {gmailConnecting
+                  ? 'Connecting to Gmail...'
+                  : '📧 Connect Gmail'}
+              </button>
+
+              <button
+                onClick={handleSyncGmail}
+                disabled={gmailSyncing || gmailConnecting}
+                className="rounded-xl bg-green-700 px-6 py-3 font-semibold text-white shadow transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {gmailSyncing
+                  ? '⏳ Synchronizing Emails...'
+                  : '🔄 Sync Gmail'}
+              </button>
             </div>
           </div>
         </div>
@@ -452,7 +543,7 @@ function AdminInternships() {
             Import CDC Email Notice
           </h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Paste the text of an internship announcement email received from the university CDC. Google Gemini AI will automatically extract key structured fields and create a draft for your verification.
+            Paste the text of an internship announcement email received from the university CDC. Groq AI will automatically extract key structured fields and create a draft for your verification.
           </p>
 
           {duplicateWarning && (
@@ -568,7 +659,7 @@ function AdminInternships() {
               className="rounded-xl bg-blue-700 px-8 py-3.5 font-bold text-white shadow-md transition hover:bg-blue-800 disabled:opacity-60"
             >
               {importing
-                ? '🤖 Extracting with Gemini AI...'
+                ? '🤖 Extracting with Groq AI...'
                 : '✨ Import & Extract Information'}
             </button>
           </form>
@@ -787,7 +878,7 @@ function AdminInternships() {
             Import & Verification Audit History
           </h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Comprehensive log of all CDC email imports, AI extraction statuses, and admin decisions.
+            Comprehensive log of all email imports, AI extraction statuses, and admin decisions.
           </p>
 
           {loading ? (
@@ -865,7 +956,7 @@ function AdminInternships() {
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
-                  Original CDC Email Notice
+                  Original Email Notice
                 </h4>
 
                 <div className="mt-3 space-y-2 text-xs text-gray-700 dark:text-gray-300">
