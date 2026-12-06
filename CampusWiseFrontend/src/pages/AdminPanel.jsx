@@ -12,8 +12,40 @@ function AdminPanel() {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const response = await api.get('/internships/admin/stats/')
-        setStats(response.data)
+        const results = await Promise.allSettled([
+          api.get('/internships/admin/stats/'),
+          api.get('/chatbot/chat/feedback/'),
+api.get('/chatbot/chat/unanswered/'),
+        ])
+
+        const internshipStats =
+          results[0].status === 'fulfilled'
+            ? results[0].value.data
+            : {}
+
+        const feedback =
+          results[1].status === 'fulfilled'
+            ? results[1].value.data
+            : []
+
+        const unanswered =
+          results[2].status === 'fulfilled'
+            ? results[2].value.data
+            : []
+
+        setStats({
+          ...internshipStats,
+          feedback_count: Array.isArray(feedback) ? feedback.length : 0,
+          unresolved_questions: Array.isArray(unanswered)
+            ? unanswered.filter((question) => !question.is_resolved).length
+            : 0,
+        })
+
+        results.forEach((result, index) => {
+          if (result.status === 'rejected') {
+            console.error(`Could not load admin statistics (${index}):`, result.reason)
+          }
+        })
       } catch (error) {
         console.error('Could not load admin statistics:', error)
       }
@@ -46,6 +78,18 @@ function AdminPanel() {
       value: stats?.closed_internships ?? 0,
       icon: '📁',
       color: 'purple',
+    },
+    {
+      label: 'Answer Feedback',
+      value: stats?.feedback_count ?? 0,
+      icon: '⭐',
+      color: 'blue',
+    },
+    {
+      label: 'Unresolved Questions',
+      value: stats?.unresolved_questions ?? 0,
+      icon: '❓',
+      color: 'amber',
     },
     ...(admin?.is_superuser
       ? [
@@ -83,7 +127,7 @@ function AdminPanel() {
         </p>
       </div>
 
-      <div className="mb-10 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-10 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
 
         {statCards.map((card) => (
           <div

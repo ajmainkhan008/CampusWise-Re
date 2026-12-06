@@ -3,6 +3,7 @@ import random
 import re
 
 from django.http import HttpResponse
+from django.db import transaction
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -10,15 +11,24 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import status
 
-from .models import Document
+from .models import (
+    Document,
+    ChatConversation,
+    ChatMessage,
+    AnswerFeedback,
+    UnansweredQuestion,
+)
+
 from .services import process_document
 from .retrieval import search_documents
 from .campus_retrieval import search_campus_information
+
 from .llm import (
     generate_answer,
     normalize_query,
     detect_answer_language,
 )
+
 from .speech import transcribe_audio, generate_speech
 
 
@@ -41,6 +51,171 @@ ACCESS_DENIED_MESSAGES = {
         "Class schedules are restricted to registered students. Please sign in first.",
     ],
 }
+
+
+OUT_OF_SCOPE_MESSAGES = {
+    'English': (
+        "I'm sorry, but I'm designed to help with DIU and university-related "
+        "topics. I can help with academic information, campus activities, "
+        "class routines, internships, and university services. "
+        "What would you like to know about DIU?"
+    ),
+
+    'Bengali': (
+        "দুঃখিত, আমি মূলত DIU এবং বিশ্ববিদ্যালয়-সম্পর্কিত "
+        "বিষয়ে সাহায্য করার জন্য তৈরি। আমি পড়াশোনা, ক্যাম্পাসের "
+        "কার্যক্রম, ক্লাস রুটিন, ইন্টার্নশিপ এবং বিশ্ববিদ্যালয়ের "
+        "সেবা সম্পর্কে সাহায্য করতে পারি। DIU সম্পর্কে কী জানতে চান?"
+    ),
+}
+
+
+UNIVERSITY_TOPIC_KEYWORDS = [
+    'diu',
+    'daffodil',
+    'university',
+    'campus',
+    'student',
+    'students',
+    'department',
+    'faculty',
+    'semester',
+    'academic',
+    'admission',
+    'admissions',
+    'tuition',
+    'scholarship',
+    'scholarships',
+    'credit',
+    'credits',
+    'course',
+    'courses',
+    'class',
+    'classes',
+    'teacher',
+    'teachers',
+    'faculty member',
+    'exam',
+    'examination',
+    'result',
+    'results',
+    'assignment',
+    'assignments',
+    'project',
+    'projects',
+    'research',
+    'library',
+    'lab',
+    'laboratory',
+    'internship',
+    'internships',
+    'career',
+    'careers',
+    'job',
+    'jobs',
+    'event',
+    'events',
+    'routine',
+    'timetable',
+    'attendance',
+    'registration',
+    'hostel',
+    'transport',
+    'software engineering',
+    'computer science',
+    'programming',
+    'coding',
+    'algorithm',
+    'algorithms',
+    'data structure',
+    'data structures',
+    'database',
+    'databases',
+    'network',
+    'networking',
+    'artificial intelligence',
+    'machine learning',
+    'cybersecurity',
+    'computer',
+    'software',
+    'technology',
+    'engineering',
+    'গবেষণা',
+    'বিশ্ববিদ্যালয়',
+    'বিশ্ববিদ্যালয়',
+    'ড্যাফোডিল',
+    'ডিআইইউ',
+    'ক্যাম্পাস',
+    'শিক্ষার্থী',
+    'শিক্ষক',
+    'বিভাগ',
+    'সেমিস্টার',
+    'ভর্তি',
+    'পরীক্ষা',
+    'ফলাফল',
+    'অ্যাসাইনমেন্ট',
+    'প্রজেক্ট',
+    'লাইব্রেরি',
+    'ইন্টার্নশিপ',
+    'ক্লাস',
+    'রুটিন',
+    'প্রোগ্রামিং',
+    'সফটওয়্যার',
+    'সফটওয়্যার',
+    'কম্পিউটার',
+    'প্রযুক্তি',
+    'প্রকৌশল',
+]
+
+
+UNANSWERED_PHRASES = [
+    "i don't have enough information",
+    "i do not have enough information",
+    "i couldn't find relevant information",
+    "i could not find relevant information",
+    "i don't have information about that",
+    "i do not have information about that",
+    "the provided documents do not contain",
+    "the documents do not contain",
+    "not available in the provided documents",
+    "i'm unable to find information",
+    "i am unable to find information",
+    "তথ্যটি আমার কাছে নেই",
+    "প্রয়োজনীয় তথ্য পাওয়া যায়নি",
+    "প্রয়োজনীয় তথ্য পাওয়া যায়নি",
+    "প্রাসঙ্গিক তথ্য খুঁজে পাইনি",
+    "যথেষ্ট তথ্য নেই",
+]
+
+
+def clean_saved_user_message(content):
+    """
+    Remove language instructions from saved user messages
+    when displaying chat history.
+    """
+
+    if not isinstance(content, str):
+        return content
+
+    content = content.strip()
+
+    # Remove the language instruction and keep the actual question.
+    content = re.sub(
+        r'^Language instruction:.*?User\'s message:\s*',
+        '',
+        content,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+    # Remove the "User's message:" prefix if it exists.
+    content = re.sub(
+        r'^\s*User\'s message:\s*',
+        '',
+        content,
+        flags=re.IGNORECASE,
+    )
+
+    return content.strip()
 
 
 def detect_restricted_topic(question):
@@ -146,6 +321,175 @@ def get_restricted_topic(question, conversation_history):
         )
 
     return None
+
+
+def is_university_related(question):
+    """
+    Basic scope check for the university assistant.
+    """
+
+    text = question.lower()
+
+    return any(
+        keyword in text
+        for keyword in UNIVERSITY_TOPIC_KEYWORDS
+    )
+
+
+def is_unanswered_answer(answer):
+    """
+    Detect clear cases where the chatbot cannot find
+    or provide the requested information.
+    """
+
+    text = answer.lower()
+
+    return any(
+        phrase in text
+        for phrase in UNANSWERED_PHRASES
+    )
+
+
+def get_or_create_conversation(request, conversation_id):
+    """
+    Create a new conversation or retrieve an existing
+    conversation belonging to the authenticated user.
+    """
+
+    if not request.user.is_authenticated:
+        return None
+
+    if conversation_id is not None:
+        try:
+            conversation_id = int(conversation_id)
+        except (TypeError, ValueError):
+            raise ValueError('Invalid conversation ID.')
+
+        try:
+            return ChatConversation.objects.get(
+                id=conversation_id,
+                user=request.user,
+            )
+        except ChatConversation.DoesNotExist:
+            raise LookupError(
+                'Conversation not found or access denied.'
+            )
+
+    return ChatConversation.objects.create(
+        user=request.user,
+        title='New Chat',
+    )
+
+
+def save_chat_exchange(
+    request,
+    conversation,
+    question,
+    answer,
+    sources,
+):
+    """
+    Save both student and guest messages.
+
+    Students receive a persistent conversation.
+    Guest messages are saved without a conversation,
+    so they can receive feedback but never appear
+    in student chat history.
+    """
+
+    with transaction.atomic():
+        user_message = ChatMessage.objects.create(
+            conversation=conversation,
+            role='user',
+            content=question,
+            sources=[],
+        )
+
+        assistant_message = ChatMessage.objects.create(
+            conversation=conversation,
+            role='assistant',
+            content=answer,
+            sources=sources,
+        )
+
+        if conversation is not None:
+            if conversation.title == 'New Chat':
+                conversation.title = clean_saved_user_message(question)[:200]
+
+            conversation.save()
+
+    return {
+        'conversation_id': (
+            conversation.id if conversation else None
+        ),
+        'user_message_id': user_message.id,
+        'message_id': assistant_message.id,
+    }
+
+
+def save_unanswered_question(
+    request,
+    question,
+    normalized_question,
+    reason,
+):
+    """
+    Save unanswered questions for admin review.
+    """
+
+    user = (
+        request.user
+        if request.user.is_authenticated
+        else None
+    )
+
+    UnansweredQuestion.objects.create(
+        user=user,
+        question=question,
+        normalized_question=normalized_question,
+        reason=reason,
+    )
+
+
+def build_chat_response(
+    request,
+    conversation,
+    question,
+    answer,
+    sources,
+    normalized_question='',
+):
+    """
+    Save the conversation and return a consistent response.
+    """
+
+    if is_unanswered_answer(answer):
+        try:
+            save_unanswered_question(
+                request,
+                question,
+                normalized_question,
+                'The chatbot could not find sufficient information.',
+            )
+        except Exception as e:
+            print('UNANSWERED QUESTION LOG ERROR:', repr(e))
+
+    saved_ids = save_chat_exchange(
+        request,
+        conversation,
+        question,
+        answer,
+        sources,
+    )
+
+    return Response(
+        {
+            'answer': answer,
+            'sources': sources,
+            **saved_ids,
+        },
+        status=status.HTTP_200_OK,
+    )
 
 
 class IsCampusWiseAdmin(IsAuthenticated):
@@ -346,6 +690,8 @@ class ChatView(APIView):
                 'content': content,
             })
 
+        conversation = None
+
         try:
             user = request.user
 
@@ -356,6 +702,25 @@ class ChatView(APIView):
                     or user.is_superuser
                 )
             )
+
+            conversation_id = request.data.get('conversation_id')
+
+            if user.is_authenticated:
+                try:
+                    conversation = get_or_create_conversation(
+                        request,
+                        conversation_id,
+                    )
+                except ValueError as e:
+                    return Response(
+                        {'error': str(e)},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+                except LookupError as e:
+                    return Response(
+                        {'error': str(e)},
+                        status=status.HTTP_404_NOT_FOUND
+                    )
 
             detected_topic = get_restricted_topic(
                 question,
@@ -388,6 +753,9 @@ class ChatView(APIView):
                         {
                             'answer': message,
                             'sources': [],
+                            'conversation_id': None,
+                            'user_message_id': None,
+                            'message_id': None,
                         },
                         status=status.HTTP_200_OK
                     )
@@ -399,7 +767,6 @@ class ChatView(APIView):
             )
 
             # Events and Internships use database retrieval.
-            # Groq writes the final conversational answer.
             if database_topic:
                 campus_information = search_campus_information(
                     normalized_question,
@@ -455,19 +822,40 @@ class ChatView(APIView):
                         for internship in records
                     ]
 
-                return Response(
-                    {
-                        'answer': answer,
-                        'sources': sources,
-                    },
-                    status=status.HTTP_200_OK
+                return build_chat_response(
+                    request,
+                    conversation,
+                    question,
+                    answer,
+                    sources,
+                    normalized_question,
                 )
 
-            # Other questions continue using PDF retrieval.
-            # Event and Internship records are excluded.
+            # Other questions use PDF retrieval.
             retrieved_chunks = search_documents(
                 normalized_question
             )
+
+            # Out-of-scope handling.
+            if (
+                not retrieved_chunks
+                and not is_university_related(question)
+            ):
+                answer_language = detect_answer_language(question)
+
+                answer = OUT_OF_SCOPE_MESSAGES.get(
+                    answer_language,
+                    OUT_OF_SCOPE_MESSAGES['English'],
+                )
+
+                return build_chat_response(
+                    request,
+                    conversation,
+                    question,
+                    answer,
+                    [],
+                    normalized_question,
+                )
 
             empty_campus_information = {
                 'events': [],
@@ -490,12 +878,13 @@ class ChatView(APIView):
                 for chunk in retrieved_chunks
             ]
 
-            return Response(
-                {
-                    'answer': answer,
-                    'sources': sources,
-                },
-                status=status.HTTP_200_OK
+            return build_chat_response(
+                request,
+                conversation,
+                question,
+                answer,
+                sources,
+                normalized_question,
             )
 
         except Exception as e:
@@ -510,6 +899,285 @@ class ChatView(APIView):
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+class ChatHistoryListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        conversations = ChatConversation.objects.filter(
+            user=request.user
+        ).order_by('-updated_at')
+
+        data = [
+            {
+                'id': conversation.id,
+                'title': conversation.title,
+                'created_at': conversation.created_at,
+                'updated_at': conversation.updated_at,
+                'message_count': conversation.messages.count(),
+            }
+            for conversation in conversations
+        ]
+
+        return Response(data, status=status.HTTP_200_OK)
+
+
+class ChatHistoryDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, conversation_id):
+        try:
+            conversation = ChatConversation.objects.get(
+                id=conversation_id,
+                user=request.user,
+            )
+        except ChatConversation.DoesNotExist:
+            return Response(
+                {'error': 'Conversation not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        messages = conversation.messages.all()
+
+        data = {
+            'id': conversation.id,
+            'title': conversation.title,
+            'created_at': conversation.created_at,
+            'updated_at': conversation.updated_at,
+            'messages': [
+                {
+                    'id': message.id,
+                    'role': message.role,
+                    'content': (
+                        clean_saved_user_message(message.content)
+                        if message.role == 'user'
+                        else message.content
+                    ),
+                    'sources': message.sources,
+                    'created_at': message.created_at,
+
+                    # Return the student's previous rating
+                    # when reopening a conversation.
+                    'rating': (
+                        message.feedback.filter(
+                            user=request.user
+                        ).values_list(
+                            'rating',
+                            flat=True
+                        ).first()
+                        if message.role == 'assistant'
+                        else None
+                    ),
+                }
+                for message in messages
+            ],
+        }
+
+        return Response(data, status=status.HTTP_200_OK)
+
+    def delete(self, request, conversation_id):
+        try:
+            conversation = ChatConversation.objects.get(
+                id=conversation_id,
+                user=request.user,
+            )
+        except ChatConversation.DoesNotExist:
+            return Response(
+                {'error': 'Conversation not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        conversation.delete()
+
+        return Response(
+            {'message': 'Conversation deleted successfully.'},
+            status=status.HTTP_200_OK
+        )
+
+
+class AnswerFeedbackView(APIView):
+
+    def get_permissions(self):
+        # Only admins can view all submitted ratings.
+        if self.request.method == 'GET':
+            return [IsCampusWiseAdmin()]
+
+        # Students and guests can submit ratings.
+        return [AllowAny()]
+
+    def get(self, request):
+        """
+        Return all answer ratings for the admin panel.
+        """
+
+        feedback_entries = AnswerFeedback.objects.select_related(
+            'message',
+            'user',
+        ).all().order_by('-created_at')
+
+        data = []
+
+        for feedback in feedback_entries:
+            data.append({
+                'id': feedback.id,
+                'message_id': feedback.message_id,
+                'rating': feedback.rating,
+                'user': (
+                    feedback.user.student_id
+                    if feedback.user else 'Guest'
+                ),
+                'answer': feedback.message.content,
+                'created_at': feedback.created_at,
+            })
+
+        return Response(data, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        """
+        Submit or update a five-star rating.
+        """
+
+        message_id = request.data.get('message_id')
+        rating = request.data.get('rating')
+
+        try:
+            message_id = int(message_id)
+            rating = int(rating)
+        except (TypeError, ValueError):
+            return Response(
+                {'error': 'A valid message ID and rating are required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if rating < 1 or rating > 5:
+            return Response(
+                {'error': 'Rating must be between 1 and 5.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            message = ChatMessage.objects.get(
+                id=message_id,
+                role='assistant',
+            )
+        except ChatMessage.DoesNotExist:
+            return Response(
+                {'error': 'Assistant message not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        if request.user.is_authenticated:
+
+            # Logged-in users can only rate their own messages.
+            if (
+                message.conversation is None
+                or message.conversation.user_id != request.user.id
+            ):
+                return Response(
+                    {'error': 'You cannot rate another user\'s answer.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            feedback_user = request.user
+
+        else:
+
+            # Guests can only rate standalone guest messages.
+            if message.conversation is not None:
+                return Response(
+                    {'error': 'This answer cannot be rated by a guest.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            feedback_user = None
+
+        feedback = AnswerFeedback.objects.filter(
+            message=message,
+            user=feedback_user,
+        ).first()
+
+        if feedback:
+            feedback.rating = rating
+            feedback.save(update_fields=['rating', 'updated_at'])
+        else:
+            feedback = AnswerFeedback.objects.create(
+                message=message,
+                user=feedback_user,
+                rating=rating,
+            )
+
+        return Response(
+            {
+                'message': 'Thank you for your feedback.',
+                'message_id': message.id,
+                'rating': feedback.rating,
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+class UnansweredQuestionListView(APIView):
+    permission_classes = [IsCampusWiseAdmin]
+
+    def get(self, request):
+        questions = UnansweredQuestion.objects.select_related(
+            'user'
+        ).all().order_by('-created_at')
+
+        data = [
+            {
+                'id': question.id,
+                'question': question.question,
+                'normalized_question': question.normalized_question,
+                'reason': question.reason,
+                'is_resolved': question.is_resolved,
+                'created_at': question.created_at,
+                'user': (
+                    question.user.student_id
+                    if question.user else 'Guest'
+                ),
+            }
+            for question in questions
+        ]
+
+        return Response(data, status=status.HTTP_200_OK)
+
+    def patch(self, request):
+        question_id = request.data.get('question_id')
+        is_resolved = request.data.get('is_resolved')
+
+        if not isinstance(is_resolved, bool):
+            return Response(
+                {'error': 'is_resolved must be true or false.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            question = UnansweredQuestion.objects.get(
+                id=question_id
+            )
+        except (
+            UnansweredQuestion.DoesNotExist,
+            ValueError,
+            TypeError
+        ):
+            return Response(
+                {'error': 'Unanswered question not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        question.is_resolved = is_resolved
+        question.save(update_fields=['is_resolved'])
+
+        return Response(
+            {
+                'message': 'Question status updated successfully.',
+                'id': question.id,
+                'is_resolved': question.is_resolved,
+            },
+            status=status.HTTP_200_OK
+        )
 
 
 class AudioTranscriptionView(APIView):

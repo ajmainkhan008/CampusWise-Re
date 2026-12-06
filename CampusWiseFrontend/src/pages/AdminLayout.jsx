@@ -75,6 +75,18 @@ function AdminLayout() {
       icon: '📚',
       description: 'Upload university documents for the chatbot knowledge base.',
     },
+    {
+      label: 'Answer Feedback',
+      path: '/admin/feedback',
+      icon: '⭐',
+      description: 'Review ratings submitted for chatbot answers.',
+    },
+    {
+      label: 'Unanswered Questions',
+      path: '/admin/unanswered',
+      icon: '❓',
+      description: 'Review questions the chatbot could not answer.',
+    },
     ...(admin?.is_superuser
       ? [
           {

@@ -19,6 +19,8 @@ import AdminEvents from './pages/AdminEvents'
 import AdminRoutine from './pages/AdminRoutine'
 import AdminDocuments from './pages/AdminDocuments'
 import AdminRequests from './pages/AdminRequests'
+import AdminFeedback from './pages/AdminFeedback'
+import AdminUnanswered from './pages/AdminUnanswered'
 
 function App() {
   return (
@@ -45,6 +47,8 @@ function App() {
         <Route path="events" element={<AdminEvents />} />
         <Route path="routine" element={<AdminRoutine />} />
         <Route path="documents" element={<AdminDocuments />} />
+        <Route path="feedback" element={<AdminFeedback />} />
+        <Route path="unanswered" element={<AdminUnanswered />} />
         <Route path="requests" element={<AdminRequests />} />
       </Route>
 

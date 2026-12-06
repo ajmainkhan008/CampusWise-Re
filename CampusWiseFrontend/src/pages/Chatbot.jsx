@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
@@ -38,6 +39,16 @@ function Chatbot({ guestMode = false }) {
   const [speakingMessageId, setSpeakingMessageId] = useState(null)
   const [assistantStatus, setAssistantStatus] = useState('idle')
 
+  // FR-60: Answer feedback
+  const [ratingLoading, setRatingLoading] = useState({})
+
+  // FR-63: Student chat history
+  const [conversationId, setConversationId] = useState(null)
+  const [chatHistory, setChatHistory] = useState([])
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [deletingConversationId, setDeletingConversationId] = useState(null)
+
   const suggestions = guestMode
     ? [
         'Tell me about DIU Software Engineering.',
@@ -51,6 +62,24 @@ function Chatbot({ guestMode = false }) {
         'How can I access university services?',
         'What should I know as a DIU student?',
       ]
+
+  // Load chat history for logged-in students only.
+  const refreshChatHistory = async () => {
+    if (guestMode) return
+
+    try {
+      const response = await api.get('/chatbot/chat/history/')
+      setChatHistory(Array.isArray(response.data) ? response.data : [])
+    } catch (err) {
+      console.error('CHAT HISTORY LOAD ERROR:', err)
+    }
+  }
+
+  useEffect(() => {
+    if (!guestMode) {
+      refreshChatHistory()
+    }
+  }, [guestMode])
 
   useEffect(() => {
     voiceEnabledRef.current = voiceEnabled
@@ -132,7 +161,6 @@ function Chatbot({ guestMode = false }) {
   const localizeRoutineAnswer = (answer, language) => {
     if (language !== 'bn') return answer
 
-    // Handle no-class responses before applying other replacements.
     const noClassesMatch = answer.match(
       /^There are no scheduled classes for \*\*(.+?)\*\* on \*\*(.+?)\*\*(?: \(Lab group (.+?)\))?, according to the uploaded routine\.$/
     )
@@ -262,7 +290,6 @@ function Chatbot({ guestMode = false }) {
     return studentProfileRequestRef.current
   }
 
-  // Get the correct calendar date in Dhaka, including tomorrow.
   const getDhakaDateInfo = (offsetDays = 0) => {
     const now = new Date()
 
@@ -296,7 +323,6 @@ function Chatbot({ guestMode = false }) {
     )
   }
 
-  // Normalize weekday names from the routine JSON.
   const normalizeRoutineDay = (value) => {
     const day = String(value || '').trim().toLowerCase()
 
@@ -350,13 +376,10 @@ function Chatbot({ guestMode = false }) {
     const text = messageText.trim()
     const lowerText = text.toLowerCase()
 
-    // Detect actual routine-related questions.
     const routineIntent =
       /\b(routine|timetable|class(?:es)?|lecture|lab|next class|weekly)\b|রুটিন|ক্লাস|ল্যাব/i.test(text) ||
       /\b(ajker|aajker|kalke|klker|kalker|agamikal|agami kal|today|tomorrow)\b/i.test(text)
 
-    // Only continue a pending routine conversation when the user
-    // actually provides batch, section, or lab-group information.
     const isPendingRoutineReply =
       routinePendingRef.current &&
       (
@@ -367,7 +390,6 @@ function Chatbot({ guestMode = false }) {
         /\b\d{2,3}\s+[A-Z]{1,3}\d{1,2}\b/i.test(text)
       )
 
-    // Event and internship questions must never be handled as routine questions.
     const asksAboutOtherFeatures =
       /\b(events?|internships?|internship opportunities|announcements?)\b/i.test(text)
 
@@ -484,7 +506,6 @@ function Chatbot({ guestMode = false }) {
     session.batch = batch
     session.section = section
 
-    // English, Bengali, and Banglish names for every weekday.
     const weekdayAliases = [
       {
         day: 'Saturday',
@@ -575,7 +596,6 @@ function Chatbot({ guestMode = false }) {
 
     const currentMinutes = getDhakaCurrentMinutes()
 
-    // Normalize weekday values before comparing routine records.
     const normalizedRoutineData = routineData.map((course) => ({
       ...course,
       day: normalizeRoutineDay(course.day),
@@ -799,6 +819,105 @@ function Chatbot({ guestMode = false }) {
     }
   }
 
+  // FR-60: Submit or update a rating.
+  // Failures are intentionally silent.
+  const handleRating = async (message, rating) => {
+    if (!message.messageId || ratingLoading[message.messageId]) return
+
+    setRatingLoading((previous) => ({
+      ...previous,
+      [message.messageId]: true,
+    }))
+
+    try {
+      await api.post('/chatbot/chat/feedback/', {
+        message_id: message.messageId,
+        rating,
+      })
+
+      setMessages((previous) =>
+        previous.map((item) =>
+          item.messageId === message.messageId
+            ? { ...item, rating }
+            : item
+        )
+      )
+    } catch (err) {
+      // Intentionally silent.
+    } finally {
+      setRatingLoading((previous) => ({
+        ...previous,
+        [message.messageId]: false,
+      }))
+    }
+  }
+
+  // FR-63: Open a saved conversation.
+  const openConversation = async (id) => {
+    if (loading || recording) return
+
+    try {
+      setHistoryLoading(true)
+
+      const response = await api.get(`/chatbot/chat/history/${id}/`)
+      const data = response.data
+
+      const conversation = data.conversation || data
+      const savedMessages = data.messages || conversation.messages || []
+
+      const formattedMessages = savedMessages.map((message) => ({
+        id: `saved-${message.id}`,
+        messageId: message.role === 'assistant' ? message.id : null,
+        role: message.role,
+        content: message.content,
+        rating: message.rating ?? null,
+        sources: message.sources || [],
+      }))
+
+      setMessages(formattedMessages)
+      setConversationId(conversation.id || id)
+      setHistoryOpen(false)
+      setError('')
+
+      routinePendingRef.current = false
+      routinePendingRequestRef.current = null
+      routineSessionRef.current = { batch: '', section: '', lab: '' }
+
+      setAssistantStatus('idle')
+    } catch (err) {
+      console.error('OPEN CHAT HISTORY ERROR:', err)
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  // FR-63: Delete a saved conversation.
+  const deleteConversation = async (id) => {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this conversation? This action cannot be undone.'
+    )
+
+    if (!confirmed) return
+
+    try {
+      setDeletingConversationId(id)
+
+      await api.delete(`/chatbot/chat/history/${id}/`)
+
+      setChatHistory((previous) =>
+        previous.filter((conversation) => conversation.id !== id)
+      )
+
+      if (conversationId === id) {
+        handleNewChat()
+      }
+    } catch (err) {
+      console.error('DELETE CHAT HISTORY ERROR:', err)
+    } finally {
+      setDeletingConversationId(null)
+    }
+  }
+
   const sendMessage = async (messageText = question) => {
     const trimmedQuestion = messageText.trim()
 
@@ -832,20 +951,31 @@ function Chatbot({ guestMode = false }) {
         : await api.post('/chatbot/chat/', {
             question: `${getLanguageInstruction(trimmedQuestion)}\n\nUser's message: ${trimmedQuestion}`,
             history: conversationHistory,
+            ...(guestMode ? {} : { conversation_id: conversationId }),
           })
 
       const assistantMessage = {
         id: crypto.randomUUID(),
+        messageId: response?.data?.message_id || null,
         role: 'assistant',
         content: routineAnswer
           ? localizeRoutineAnswer(routineAnswer, replyLanguage)
           : response.data.answer,
+        rating: response?.data?.rating ?? null,
+      }
+
+      if (response?.data?.conversation_id) {
+        setConversationId(response.data.conversation_id)
       }
 
       setMessages((previous) => [
         ...previous,
         assistantMessage,
       ])
+
+      if (!guestMode && response) {
+        refreshChatHistory()
+      }
 
       if (voiceEnabledRef.current) {
         await speakAnswer(assistantMessage)
@@ -969,6 +1099,7 @@ function Chatbot({ guestMode = false }) {
         : await api.post('/chatbot/chat/', {
             question: `${getLanguageInstruction(transcription)}\n\nUser's message: ${transcription}`,
             history: conversationHistory,
+            ...(guestMode ? {} : { conversation_id: conversationId }),
           })
 
       if (!routineAnswer) {
@@ -987,10 +1118,16 @@ function Chatbot({ guestMode = false }) {
 
       const assistantMessage = {
         id: crypto.randomUUID(),
+        messageId: chatResponse?.data?.message_id || null,
         role: 'assistant',
         content: routineAnswer
           ? localizeRoutineAnswer(routineAnswer, replyLanguage)
           : chatResponse.data.answer,
+        rating: chatResponse?.data?.rating ?? null,
+      }
+
+      if (chatResponse?.data?.conversation_id) {
+        setConversationId(chatResponse.data.conversation_id)
       }
 
       setMessages((previous) => [
@@ -1005,6 +1142,10 @@ function Chatbot({ guestMode = false }) {
         ),
         assistantMessage,
       ])
+
+      if (!guestMode && chatResponse) {
+        refreshChatHistory()
+      }
 
       if (voiceEnabledRef.current) {
         await speakAnswer(assistantMessage)
@@ -1152,6 +1293,8 @@ function Chatbot({ guestMode = false }) {
     setMessages([])
     setQuestion('')
     setError('')
+    setConversationId(null)
+    setHistoryOpen(false)
     setAssistantStatus('idle')
 
     routinePendingRef.current = false
@@ -1230,6 +1373,24 @@ function Chatbot({ guestMode = false }) {
 
           <ThemeToggle />
 
+          {!guestMode && (
+            <button
+              onClick={() => {
+                setHistoryOpen((previous) => !previous)
+                refreshChatHistory()
+              }}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                historyOpen
+                  ? 'border-cyan-300 bg-cyan-50 text-cyan-700 dark:border-cyan-700 dark:bg-cyan-950 dark:text-cyan-300'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+              }`}
+              title="View previous conversations"
+            >
+              <span>◷</span>
+              <span className="hidden sm:inline">History</span>
+            </button>
+          )}
+
           <button
             onClick={handleVoiceToggle}
             className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
@@ -1269,6 +1430,107 @@ function Chatbot({ guestMode = false }) {
           </button>
         </div>
       </header>
+
+      {/* FR-63: Chat history panel */}
+      {!guestMode && historyOpen && (
+        <div className="fixed inset-0 z-30 flex">
+          <button
+            type="button"
+            aria-label="Close chat history"
+            onClick={() => setHistoryOpen(false)}
+            className="absolute inset-0 bg-black/40"
+          />
+
+          <aside className="relative z-10 flex h-full w-full max-w-sm flex-col border-r border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Chat history
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Your previous conversations
+                </p>
+              </div>
+
+              <button
+                onClick={() => setHistoryOpen(false)}
+                className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-800"
+                title="Close history"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="border-b border-slate-200 p-4 dark:border-slate-800">
+              <button
+                onClick={handleNewChat}
+                disabled={loading || recording}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-cyan-600 disabled:opacity-50"
+              >
+                <span className="text-lg">＋</span>
+                New conversation
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3">
+
+              {historyLoading ? (
+                <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                  Loading conversations...
+                </p>
+              ) : chatHistory.length === 0 ? (
+                <div className="py-10 text-center">
+                  <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                    No previous conversations
+                  </p>
+                  <p className="mt-2 text-xs text-slate-400">
+                    Your conversations will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {chatHistory.map((conversation) => (
+                    <div
+                      key={conversation.id}
+                      className={`group flex items-center gap-2 rounded-xl border p-3 transition ${
+                        conversationId === conversation.id
+                          ? 'border-cyan-300 bg-cyan-50 dark:border-cyan-800 dark:bg-cyan-950/50'
+                          : 'border-transparent hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-700 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <button
+                        onClick={() => openConversation(conversation.id)}
+                        disabled={historyLoading || loading}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                          {conversation.title || 'New Chat'}
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-400">
+                          {conversation.updated_at
+                            ? new Date(conversation.updated_at).toLocaleString()
+                            : ''}
+                        </p>
+                      </button>
+
+                      <button
+                        onClick={() => deleteConversation(conversation.id)}
+                        disabled={deletingConversationId === conversation.id}
+                        className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                        title="Delete conversation"
+                      >
+                        {deletingConversationId === conversation.id ? '...' : '🗑'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
 
       <main className="flex min-h-0 flex-1 flex-col">
 
@@ -1426,7 +1688,7 @@ function Chatbot({ guestMode = false }) {
                             </ReactMarkdown>
                           </div>
 
-                          <div className="mt-3 flex items-center gap-2">
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
 
                             {speakingMessageId === message.id ? (
                               <button
@@ -1446,6 +1708,41 @@ function Chatbot({ guestMode = false }) {
                               </button>
                             )}
                           </div>
+
+                          {/* FR-60: Five-star feedback */}
+                          {message.messageId && (
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                                Rate this answer:
+                              </span>
+
+                              <div className="flex items-center gap-1">
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                  <button
+                                    key={star}
+                                    type="button"
+                                    onClick={() => handleRating(message, star)}
+                                    disabled={Boolean(ratingLoading[message.messageId])}
+                                    aria-label={`Rate ${star} out of 5 stars`}
+                                    title={`${star} out of 5 stars`}
+                                    className={`text-xl leading-none transition hover:scale-110 disabled:cursor-wait ${
+                                      message.rating >= star
+                                        ? 'text-amber-400'
+                                        : 'text-slate-300 hover:text-amber-400 dark:text-slate-600'
+                                    }`}
+                                  >
+                                    ★
+                                  </button>
+                                ))}
+                              </div>
+
+                              {message.rating && (
+                                <span className="text-xs text-slate-400">
+                                  {message.rating}/5
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
