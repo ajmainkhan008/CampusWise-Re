@@ -21,6 +21,7 @@ import AdminDocuments from './pages/AdminDocuments'
 import AdminRequests from './pages/AdminRequests'
 import AdminFeedback from './pages/AdminFeedback'
 import AdminUnanswered from './pages/AdminUnanswered'
+import AdminStudents from './pages/AdminStudents'
 
 function App() {
   return (
@@ -50,6 +51,7 @@ function App() {
         <Route path="feedback" element={<AdminFeedback />} />
         <Route path="unanswered" element={<AdminUnanswered />} />
         <Route path="requests" element={<AdminRequests />} />
+        <Route path="students" element={<AdminStudents />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" />} />

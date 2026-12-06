@@ -70,6 +70,12 @@ function AdminLayout() {
       description: 'Add and update class schedules for students.',
     },
     {
+      label: 'Students',
+      path: '/admin/students',
+      icon: '🎓',
+      description: 'View registered students and manage student accounts.',
+    },
+    {
       label: 'Chatbot PDFs',
       path: '/admin/documents',
       icon: '📚',

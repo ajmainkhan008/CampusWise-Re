@@ -273,6 +273,56 @@ class StudentProfileView(APIView):
         )
 
 
+class AdminStudentListView(APIView):
+    permission_classes = [IsAdminUserRole]
+
+    def get(self, request):
+        students = User.objects.filter(
+            role='student'
+        ).select_related('student_profile').order_by('student_id')
+
+        student_list = []
+
+        for user in students:
+            try:
+                profile = user.student_profile
+            except Student.DoesNotExist:
+                profile = None
+
+            profile_photo = None
+
+            if profile and profile.profile_image:
+                profile_photo = request.build_absolute_uri(
+                    profile.profile_image.url
+                )
+
+            student_list.append({
+                'name': user.get_full_name().strip(),
+                'student_id': user.student_id,
+                'profile_photo': profile_photo,
+            })
+
+        return Response(student_list)
+
+
+class AdminStudentDeleteView(APIView):
+    permission_classes = [IsAdminUserRole]
+
+    def delete(self, request, student_id):
+        student = get_object_or_404(
+            User,
+            student_id=student_id,
+            role='student'
+        )
+
+        with transaction.atomic():
+            student.delete()
+
+        return Response({
+            'message': 'Student account deleted successfully.'
+        }, status=status.HTTP_200_OK)
+
+
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
 

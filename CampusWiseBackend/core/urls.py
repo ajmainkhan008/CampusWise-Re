@@ -16,6 +16,10 @@ from .views import (
     StudentProfileView,
     ChangePasswordView,
 
+    # Admin student management
+    AdminStudentListView,
+    AdminStudentDeleteView,
+
     InternshipAdminStatsView,
     InternshipImportView,
     InternshipDraftListView,
@@ -79,6 +83,18 @@ urlpatterns = [
         'auth/admin/requests/<int:request_id>/reject/',
         AdminRegistrationRequestRejectView.as_view(),
         name='reject_admin_registration'
+    ),
+
+    # Admin student management
+    path(
+        'students/admin/',
+        AdminStudentListView.as_view(),
+        name='admin_student_list'
+    ),
+    path(
+        'students/admin/<str:student_id>/',
+        AdminStudentDeleteView.as_view(),
+        name='admin_student_delete'
     ),
 
     # Admin internship management
