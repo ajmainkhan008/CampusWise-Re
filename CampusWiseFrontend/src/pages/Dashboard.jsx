@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import api from '../services/api'
-import CampusWiseLogo from '../components/CampusWiseLogo'
 import ThemeToggle from '../components/ThemeToggle'
 import { days, sections, labSections, getStudentRoutine } from '../routine/RoutineData'
 
@@ -27,12 +26,39 @@ function UiIcon({ name, size = 21, strokeWidth = 1.9, className = '' }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" className={className} {...shared}>{paths[name] || paths.dashboard}</svg>
 }
 
-const MODULES = [
-  { title: 'My Routine', subtitle: 'Your classes, all in one place', icon: 'routine', path: '/routine', bg: 'bg-[#e3f0ff] dark:bg-blue-500/15', iconBg: 'bg-[#cce3ff] dark:bg-blue-500/20', action: 'text-blue-700 dark:text-blue-300', bar: 'bg-blue-500' },
-  { title: 'Campus AI', subtitle: 'Ask questions, find answers', icon: 'ai', path: '/chatbot', bg: 'bg-[#efe9ff] dark:bg-violet-500/15', iconBg: 'bg-[#dfd2ff] dark:bg-violet-500/20', action: 'text-violet-700 dark:text-violet-300', bar: 'bg-violet-500' },
-  { title: 'Internships', subtitle: 'Discover career opportunities', icon: 'internship', path: '/internships', bg: 'bg-[#e4f8ef] dark:bg-emerald-500/15', iconBg: 'bg-[#cbefde] dark:bg-emerald-500/20', action: 'text-emerald-700 dark:text-emerald-300', bar: 'bg-emerald-500' },
-  { title: 'Campus Events', subtitle: 'Stay connected with campus life', icon: 'events', path: '/events', bg: 'bg-[#fff0df] dark:bg-orange-500/15', iconBg: 'bg-[#ffe0bb] dark:bg-orange-500/20', action: 'text-orange-700 dark:text-orange-300', bar: 'bg-orange-500' },
-]
+// These endpoints should match the API paths already used in Events.jsx and Internships.jsx.
+// If your project uses different paths, change only these two constants.
+const EVENTS_API = '/events/'
+const INTERNSHIPS_API = '/internships/'
+
+function extractItems(payload, collectionKey) {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.results)) return payload.results
+  if (Array.isArray(payload?.[collectionKey])) return payload[collectionKey]
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.data?.results)) return payload.data.results
+  if (Array.isArray(payload?.data?.[collectionKey])) return payload.data[collectionKey]
+  return []
+}
+
+function dateFrom(value) {
+  if (!value) return null
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+function eventStart(event) {
+  return dateFrom(event.start_datetime || event.start_date || event.event_date || event.date || event.starts_at || event.datetime)
+}
+
+function internshipPublished(item) {
+  return dateFrom(item.published_at || item.created_at || item.posted_at || item.created || item.date_posted || item.date)
+}
+
+function readableDate(value) {
+  const date = dateFrom(value)
+  return date ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date not specified'
+}
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -102,14 +128,16 @@ function SmallCalendar({ selected, onSelect }) {
 }
 
 export default function Dashboard() {
-  const navigate = useNavigate()
   const [student, setStudent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [sidebarOpen, setSidebarOpen] = useState(false) // Mobile drawer
-  const [sidebarExpanded, setSidebarExpanded] = useState(false) // Desktop: icons-only by default
   const [search, setSearch] = useState('')
   const [selectedDate, setSelectedDate] = useState(() => new Date())
+  const [events, setEvents] = useState([])
+  const [internships, setInternships] = useState([])
+  const [updatesLoading, setUpdatesLoading] = useState(true)
+  const [updatesErrors, setUpdatesErrors] = useState({ events: '', internships: '' })
+
 
   useEffect(() => {
     let active = true
@@ -127,14 +155,33 @@ export default function Dashboard() {
     return () => { active = false }
   }, [])
 
-  const handleLogout = () => {
-    localStorage.removeItem('access')
-    localStorage.removeItem('refresh')
-    localStorage.removeItem('student_id')
-    navigate('/')
-  }
+  useEffect(() => {
+    let active = true
+    const loadCampusUpdates = async () => {
+      // Fetch independently: one failed service must not hide the other list.
+      const [eventsResult, internshipsResult] = await Promise.allSettled([
+        api.get(EVENTS_API),
+        api.get(INTERNSHIPS_API),
+      ])
+      if (!active) return
+      const failures = { events: '', internships: '' }
+      if (eventsResult.status === 'fulfilled') {
+        setEvents(extractItems(eventsResult.value.data, 'events'))
+      } else {
+        failures.events = 'Unable to load events. Please check the Events API.'
+      }
+      if (internshipsResult.status === 'fulfilled') {
+        setInternships(extractItems(internshipsResult.value.data, 'internships'))
+      } else {
+        failures.internships = 'Unable to load internships. Please check the Internships API.'
+      }
+      setUpdatesErrors(failures)
+      setUpdatesLoading(false)
+    }
+    loadCampusUpdates()
+    return () => { active = false }
+  }, [])
 
-  const isAdmin = student?.role === 'admin' || student?.is_superuser === true
   const fullName = `${student?.first_name || ''} ${student?.last_name || ''}`.trim() || student?.student_id || 'Student'
   const studentSection = resolveProfileSection(student)
   const studentLab = resolveProfileLab(student, studentSection)
@@ -147,164 +194,29 @@ export default function Dashboard() {
 
   const selectedDay = selectedDate.toLocaleDateString('en-US', { weekday: 'long' })
   const selectedClasses = useMemo(() => routine.filter((item) => item.day === selectedDay).sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime)), [routine, selectedDay])
-  const moduleResults = MODULES.filter((item) => `${item.title} ${item.subtitle}`.toLowerCase().includes(search.trim().toLowerCase()))
+  const searchTerm = search.trim().toLowerCase()
+  const todayStart = new Date()
+  todayStart.setHours(0, 0, 0, 0)
+  const upcomingEvents = events
+    .filter((event) => event && typeof event === 'object' && eventStart(event) && eventStart(event) >= todayStart && !['rejected', 'pending', 'draft', 'cancelled', 'canceled'].includes(String(event.status || event.approval_status || '').toLowerCase()))
+    .filter((event) => `${event.title || event.name || ''} ${event.location || event.venue || ''}`.toLowerCase().includes(searchTerm))
+    .sort((a, b) => eventStart(a) - eventStart(b))
+    .slice(0, 3)
+  const recentInternships = internships
+    .filter((item) => item && typeof item === 'object' && !['rejected', 'pending', 'draft'].includes(String(item.status || item.approval_status || '').toLowerCase()))
+    .filter((item) => `${item.title || item.position || item.role || ''} ${item.company_name || item.company || item.organization || ''}`.toLowerCase().includes(searchTerm))
+    .sort((a, b) => (internshipPublished(b)?.getTime() || 0) - (internshipPublished(a)?.getTime() || 0))
+    .slice(0, 3)
   const isToday = selectedDate.toDateString() === new Date().toDateString()
-
-  const navItems = [
-    { label: 'Dashboard', icon: 'dashboard', path: '/dashboard' },
-    ...MODULES.map((item) => ({ label: item.title, icon: item.icon, path: item.path })),
-    { label: 'My Profile', icon: 'profile', path: '/profile' },
-  ]
 
   return (
     <div className="min-h-screen bg-[#f3f6fc] text-slate-800 transition-colors duration-300 dark:bg-[#0b1425] dark:text-slate-100">
-      {/* Keep the overlay mounted so it can fade out instead of disappearing instantly. */}
-      <button
-        type="button"
-        aria-label="Close navigation"
-        aria-hidden={!sidebarOpen}
-        tabIndex={sidebarOpen ? 0 : -1}
-        onClick={() => setSidebarOpen(false)}
-        className={`fixed inset-0 z-40 bg-slate-950/55 transition-opacity duration-[850ms] ease-out lg:hidden ${sidebarOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
-      />
-
-      {/* Deliberate motion design: one synchronized timeline for rail, content, and labels. */}
-      <style>{`
-        :root { --cw-sidebar-ease: cubic-bezier(.22, 1, .36, 1); --cw-sidebar-duration: 900ms; }
-        @keyframes cw-dashboard-enter {
-          from { opacity: 0; transform: translateY(12px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .cw-dashboard-hero { animation: cw-dashboard-enter 650ms ease-out both; }
-        .cw-smooth-sidebar { backface-visibility: hidden; }
-        .cw-smooth-sidebar .cw-smooth-label {
-          display: inline-block;
-          min-width: 0;
-          transform-origin: left center;
-          transition: opacity 340ms ease, transform 650ms var(--cw-sidebar-ease), max-width 750ms var(--cw-sidebar-ease);
-        }
-        .cw-smooth-sidebar .cw-smooth-brand {
-          transition: max-height 760ms var(--cw-sidebar-ease), opacity 420ms ease,
-                      margin 760ms var(--cw-sidebar-ease) !important;
-        }
-        .cw-smooth-sidebar .cw-smooth-caption,
-        .cw-smooth-sidebar .cw-smooth-promo {
-          transition: max-height 760ms var(--cw-sidebar-ease), opacity 400ms ease,
-                      margin 760ms var(--cw-sidebar-ease), padding 760ms var(--cw-sidebar-ease) !important;
-        }
-        @media (min-width: 1024px) {
-          .cw-smooth-sidebar {
-            width: 78px;
-            padding-left: 12px;
-            padding-right: 12px;
-            transition: width var(--cw-sidebar-duration) var(--cw-sidebar-ease),
-                        padding var(--cw-sidebar-duration) var(--cw-sidebar-ease) !important;
-          }
-          .cw-smooth-sidebar[data-expanded="true"] {
-            width: 310px;
-            padding-left: 20px;
-            padding-right: 20px;
-          }
-          .cw-smooth-main {
-            margin-left: 78px;
-            transition: margin-left var(--cw-sidebar-duration) var(--cw-sidebar-ease) !important;
-          }
-          .cw-smooth-main[data-expanded="true"] { margin-left: 310px; }
-          .cw-smooth-sidebar .cw-smooth-label { max-width: 0; opacity: 0; transform: translateX(-14px); }
-          .cw-smooth-sidebar[data-expanded="true"] .cw-smooth-label {
-            max-width: 170px; opacity: 1; transform: translateX(0);
-            transition-delay: 190ms, 160ms, 0ms;
-          }
-          .cw-smooth-sidebar[data-expanded="false"] .cw-smooth-label {
-            transition-delay: 0ms, 0ms, 130ms;
-          }
-          .cw-smooth-sidebar .cw-nav-link:nth-child(2) .cw-smooth-label { transition-delay: 230ms, 200ms, 0ms; }
-          .cw-smooth-sidebar .cw-nav-link:nth-child(3) .cw-smooth-label { transition-delay: 260ms, 230ms, 0ms; }
-          .cw-smooth-sidebar .cw-nav-link:nth-child(4) .cw-smooth-label { transition-delay: 290ms, 260ms, 0ms; }
-          .cw-smooth-sidebar .cw-nav-link:nth-child(5) .cw-smooth-label { transition-delay: 320ms, 290ms, 0ms; }
-          .cw-smooth-sidebar[data-expanded="false"] .cw-nav-link .cw-smooth-label { transition-delay: 0ms, 0ms, 130ms; }
-        }
-        @media (max-width: 1023px) {
-          .cw-smooth-sidebar { transition: transform 820ms var(--cw-sidebar-ease) !important; }
-          .cw-smooth-sidebar .cw-smooth-label { max-width: 190px; opacity: 1; transform: none; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .cw-smooth-sidebar, .cw-smooth-main,
-          .cw-smooth-sidebar .cw-smooth-label,
-          .cw-smooth-sidebar .cw-smooth-brand,
-          .cw-smooth-sidebar .cw-smooth-caption,
-          .cw-smooth-sidebar .cw-smooth-promo { transition-duration: 0.01ms !important; transition-delay: 0ms !important; }
-          .cw-dashboard-hero { animation: none !important; }
-        }
-      `}</style>
-
-      <aside data-expanded={sidebarExpanded} className={`cw-smooth-sidebar fixed inset-y-0 left-0 z-50 flex w-[300px] flex-col overflow-x-hidden bg-gradient-to-b from-[#0757ce] to-[#0747b1] text-white shadow-xl transition-[width,transform,padding] duration-[900ms] ease-[cubic-bezier(0.22,0.82,0.18,1)] lg:translate-x-0  px-5 py-6 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        {/* Navigation toggle is always the first control inside the blue sidebar. */}
-        <div className="flex h-[52px] shrink-0 items-center justify-start">
-          <button
-            type="button"
-            onClick={() => {
-              if (window.innerWidth >= 1024) {
-                setSidebarExpanded((expanded) => !expanded)
-              } else {
-                setSidebarOpen(false)
-              }
-            }}
-            aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Toggle sidebar'}
-            aria-expanded={sidebarExpanded}
-            title={sidebarExpanded ? 'Collapse menu' : 'Expand menu'}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white transition-all duration-200 hover:scale-105 hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            <UiIcon name="menu" size={24} className={`transition-transform duration-[900ms] ease-[cubic-bezier(0.22,0.82,0.18,1)] ${sidebarExpanded ? 'lg:rotate-180' : 'lg:rotate-0'}`} />
-          </button>
-        </div>
-
-        {/* Full-width brand row prevents the logo from overflowing the sidebar. */}
-        <div className={`cw-smooth-brand w-full min-w-0 overflow-hidden transition-[max-height,opacity,margin] duration-[900ms] ease-[cubic-bezier(0.22,0.82,0.18,1)] lg:will-change-[max-height,opacity] ${sidebarExpanded ? 'lg:mt-4 lg:max-h-[180px] lg:opacity-100' : 'lg:mt-0 lg:max-h-0 lg:opacity-0 lg:pointer-events-none'} mt-4`}>
-          <Link
-            to="/dashboard"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="CampusWise Dashboard"
-            className="flex w-full min-w-0 items-center justify-center overflow-hidden rounded-2xl bg-white px-3 py-3 shadow-md"
-          >
-            <div className="flex min-w-0 max-w-full items-center justify-center">
-              <CampusWiseLogo size="sm" showTagline={false} />
-            </div>
-          </Link>
-          <p className="mt-3 text-center text-xs font-medium leading-5 text-blue-100/90">
-            Your university, one step ahead.
-          </p>
-        </div>
-
-        <p className={`cw-smooth-caption overflow-hidden whitespace-nowrap px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-200 transition-[max-height,opacity,margin] duration-[900ms] ease-[cubic-bezier(0.22,0.82,0.18,1)] ${sidebarExpanded ? 'lg:mb-3 lg:mt-8 lg:max-h-8 lg:opacity-100' : 'lg:mb-0 lg:mt-2 lg:max-h-0 lg:opacity-0'} mb-3 mt-8`}>
-          Workspace
-        </p>
-        <nav className="space-y-1.5" aria-label="Main navigation">
-          {navItems.map((item) => (
-            <Link key={item.path} to={item.path} title={item.label} aria-label={item.label} onClick={() => setSidebarOpen(false)} className={`cw-nav-link group flex h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-all duration-200 hover:translate-x-0.5 lg:justify-start ${item.path === '/dashboard' ? 'bg-white text-[#0757ce] shadow-lg' : 'text-blue-50 hover:bg-white/15 hover:text-white'}`}>
-              <span className="flex w-6 shrink-0 items-center justify-center transition-transform duration-200 group-hover:scale-110"><UiIcon name={item.icon} size={22} /></span>
-              <span className={`cw-smooth-label block overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-[900ms] ease-[cubic-bezier(0.22,0.82,0.18,1)] `}>{item.label}</span>
-            </Link>
-          ))}
-          {isAdmin && <Link to="/admin" title="Admin Panel" aria-label="Admin Panel" onClick={() => setSidebarOpen(false)} className={`group flex h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-blue-50 transition-all hover:bg-white/15 lg:justify-start`}><span className="flex w-6 shrink-0 justify-center group-hover:scale-110"><UiIcon name="admin" size={22} /></span><span className={`cw-smooth-label block overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-[900ms] ease-[cubic-bezier(0.22,0.82,0.18,1)] `}>Admin Panel</span></Link>}
-        </nav>
-        <div className={`cw-smooth-promo mt-auto overflow-hidden rounded-2xl border border-white/20 bg-white/10 transition-[max-height,opacity,padding,border-width] duration-[900ms] ease-[cubic-bezier(0.22,0.82,0.18,1)] ${sidebarExpanded ? 'lg:max-h-44 lg:p-4 lg:opacity-100' : 'lg:max-h-0 lg:p-0 lg:opacity-0 lg:border-0 lg:pointer-events-none'} p-4`}>
-          <p className="text-sm font-bold">Make today count ✨</p>
-          <p className="mt-1 text-xs leading-5 text-blue-100">Your next opportunity begins on campus.</p>
-          <div className="mt-4 h-1.5 rounded-full bg-white/20"><div className="h-full w-2/3 rounded-full bg-[#ffd448]" /></div>
-        </div>
-        <button type="button" onClick={handleLogout} title="Logout" aria-label="Logout" className={`group mt-5 flex h-12 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-blue-50 transition hover:bg-red-500/30 lg:justify-start`}><span className="flex w-6 shrink-0 justify-center group-hover:scale-110"><UiIcon name="logout" size={22} /></span><span className={`cw-smooth-label block overflow-hidden whitespace-nowrap transition-[max-width,opacity,transform] duration-[900ms] ease-[cubic-bezier(0.22,0.82,0.18,1)] `}>Logout</span></button>
-      </aside>
-
-      <div data-expanded={sidebarExpanded} className={`cw-smooth-main min-h-screen transition-[margin-left] duration-[900ms] ease-[cubic-bezier(0.22,0.82,0.18,1)] `}>
-        <header className="sticky top-0 z-30 flex min-h-[78px] items-center justify-between gap-3 border-b border-slate-100 bg-white/95 px-4 shadow-sm backdrop-blur-md sm:px-7 xl:px-9 dark:border-slate-800 dark:bg-[#111d30]/95">
+        <header className="sticky top-0 z-30 flex min-h-[78px] items-center justify-between gap-3 border-b border-slate-100 bg-white/95 px-4 shadow-sm backdrop-blur-md sm:px-7 lg:pl-[104px] lg:pr-7 xl:pr-9 dark:border-slate-800 dark:bg-[#111d30]/95">
           <div className="flex min-w-0 items-center gap-3">
-            {/* Only mobile needs a topbar toggle because its sidebar is fully off-screen. */}
-            <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation menu" aria-expanded={sidebarOpen} title="Open navigation" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 lg:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><UiIcon name="menu" size={22} /></button>
             <div className="hidden sm:block"><p className="text-xs font-medium text-slate-400">Student Workspace</p><h1 className="text-lg font-extrabold tracking-tight">Dashboard</h1></div>
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <label className="relative hidden lg:block"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><UiIcon name="search" size={16} /></span><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a CampusWise module..." className="w-56 rounded-xl border border-slate-200 bg-[#f6f8fc] py-2.5 pl-9 pr-3 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 xl:w-64 dark:border-slate-700 dark:bg-slate-800 dark:focus:ring-blue-500/20" /></label>
+            <label className="relative hidden lg:block"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><UiIcon name="search" size={16} /></span><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search events or internships..." className="w-56 rounded-xl border border-slate-200 bg-[#f6f8fc] py-2.5 pl-9 pr-3 text-xs outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 xl:w-64 dark:border-slate-700 dark:bg-slate-800 dark:focus:ring-blue-500/20" /></label>
             <ThemeToggle />
             <Link to="/profile" aria-label="Edit profile" className="-mr-1 flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-blue-100 text-sm font-extrabold text-blue-700 shadow-sm ring-1 ring-blue-100 dark:border-slate-700 dark:bg-blue-900 dark:text-blue-100 dark:ring-slate-700">
               {student?.profile_image ? <img src={student.profile_image} alt="My profile" className="h-full w-full object-cover" /> : (student?.first_name?.charAt(0) || 'S').toUpperCase()}
@@ -328,7 +240,6 @@ export default function Dashboard() {
                   {student?.section && <span className="rounded-full bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#355a84] dark:bg-white/10 dark:text-blue-100">Section {student.section}</span>}
                   {student?.lab_section && <span className="rounded-full bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#355a84] dark:bg-white/10 dark:text-blue-100">Lab {student.lab_section}</span>}
                 </div>
-                <Link to="/routine" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#ffc928] px-5 py-3 text-sm font-extrabold text-[#173257] shadow-lg shadow-yellow-400/20 transition hover:-translate-y-0.5 hover:bg-[#ffda56]">View My Routine <span aria-hidden="true">→</span></Link>
               </div>
               {student?.profile_image && (
                 <Link to="/profile" aria-label={`View profile for ${fullName}`} className="relative z-10 mt-7 block h-24 w-24 overflow-hidden rounded-full border-4 border-white/80 shadow-md ring-4 ring-blue-200/50 sm:h-32 sm:w-32 lg:absolute lg:right-10 lg:top-1/2 lg:mt-0 lg:h-40 lg:w-40 lg:-translate-y-1/2 dark:border-slate-700 dark:ring-blue-400/20">
@@ -337,18 +248,50 @@ export default function Dashboard() {
               )}
             </section>
 
-            <section>
-              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-                <div><p className="text-[11px] font-bold uppercase tracking-[0.17em] text-blue-600 dark:text-blue-300">Explore your campus</p><h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-800 dark:text-white sm:text-2xl">Everything in one place</h2></div>
-                <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-500 shadow-sm dark:bg-slate-800 dark:text-slate-300">4 CampusWise modules</span>
+            <section aria-label="Campus updates">
+              <div className="mb-5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-blue-600 dark:text-blue-300">Campus updates</p>
+                <h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-800 dark:text-white sm:text-2xl">What’s happening around you</h2>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {moduleResults.map((item) => <Link key={item.path} to={item.path} className={`group relative flex min-h-[183px] flex-col overflow-hidden rounded-[24px] p-5 shadow-sm ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-blue-500 ${item.bg}`}>
-                  <div className={`absolute left-0 top-0 h-1 w-0 transition-all duration-300 group-hover:w-full ${item.bar}`} />
-                  <div className="flex items-start justify-between"><span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl ${item.iconBg}`}><UiIcon name={item.icon} size={29} /></span><span className={`text-xl font-bold transition-transform group-hover:translate-x-1 ${item.action}`}>↗</span></div>
-                  <h3 className="mt-5 text-lg font-extrabold text-slate-800 dark:text-white">{item.title}</h3><p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{item.subtitle}</p><span className={`mt-4 text-xs font-bold ${item.action}`}>Open module →</span>
-                </Link>)}
-                {moduleResults.length === 0 && <p className="col-span-full rounded-2xl bg-white p-6 text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-300">No modules match your search.</p>}
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+                <section className="min-w-0 rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-orange-100 dark:bg-[#17243a] dark:ring-slate-700/70">
+                  <div className="flex items-center justify-between gap-3 border-b border-orange-100 pb-4 dark:border-slate-700">
+                    <div className="flex min-w-0 items-center gap-2"><span className="rounded-xl bg-orange-100 p-2 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"><UiIcon name="events" size={21} /></span><h3 className="text-base font-extrabold">Upcoming Events</h3></div>
+                    <Link to="/events" className="shrink-0 text-xs font-bold text-orange-700 hover:underline dark:text-orange-300">View all →</Link>
+                  </div>
+                  <div className="mt-4 space-y-3">
+                    {updatesLoading ? <p className="py-5 text-sm text-slate-500">Loading upcoming events...</p>
+                      : updatesErrors.events ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-200">{updatesErrors.events}</p>
+                      : upcomingEvents.length === 0 ? <p className="rounded-xl bg-orange-50/60 p-4 text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-300">{searchTerm ? 'No upcoming events match your search.' : 'No upcoming events with confirmed dates available.'}</p>
+                      : upcomingEvents.map((event, index) => {
+                        const start = eventStart(event)
+                        return <div key={event.id || event.slug || `event-${index}`} className="rounded-2xl bg-[#fff8f0] p-4 dark:bg-slate-800/80">
+                          <p className="text-xs font-bold text-orange-700 dark:text-orange-300">{readableDate(start)}</p>
+                          <h4 className="mt-1 line-clamp-2 text-sm font-extrabold text-slate-800 dark:text-white">{event.title || event.name || 'Campus event'}</h4>
+                          {(event.location || event.venue || event.organizer) && <p className="mt-1 line-clamp-1 text-xs text-slate-500 dark:text-slate-300">{event.location || event.venue || event.organizer}</p>}
+                        </div>
+                      })}
+                  </div>
+                </section>
+                <section className="min-w-0 rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-emerald-100 dark:bg-[#17243a] dark:ring-slate-700/70">
+                  <div className="flex items-center justify-between gap-3 border-b border-emerald-100 pb-4 dark:border-slate-700">
+                    <div className="flex min-w-0 items-center gap-2"><span className="rounded-xl bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"><UiIcon name="internship" size={21} /></span><h3 className="text-base font-extrabold">Recent Internships</h3></div>
+                    <Link to="/internships" className="shrink-0 text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-300">View all →</Link>
+                  </div>
+                  <div className="mt-4 space-y-3">
+                    {updatesLoading ? <p className="py-5 text-sm text-slate-500">Loading recent internships...</p>
+                      : updatesErrors.internships ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-200">{updatesErrors.internships}</p>
+                      : recentInternships.length === 0 ? <p className="rounded-xl bg-emerald-50/60 p-4 text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-300">{searchTerm ? 'No internships match your search.' : 'No recent internships are available.'}</p>
+                      : recentInternships.map((item, index) => <Link key={item.id || item.slug || `internship-${index}`} to={item.id ? `/internships/${item.id}` : '/internships'} className="block rounded-2xl bg-[#f0fbf6] p-4 transition hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-400 dark:bg-slate-800/80 dark:hover:bg-slate-700">
+                        <h4 className="line-clamp-2 text-sm font-extrabold text-slate-800 dark:text-white">{item.title || item.position || item.role || 'Internship opportunity'}</h4>
+                        <p className="mt-1 line-clamp-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">{item.company_name || (typeof item.company === 'object' ? item.company?.name : item.company) || item.organization || 'Company not specified'}</p>
+                        <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-300">
+                          {internshipPublished(item) && <span>Posted {readableDate(internshipPublished(item))}</span>}
+                          {(item.deadline || item.application_deadline) && <span>· Deadline {readableDate(item.deadline || item.application_deadline)}</span>}
+                        </div>
+                      </Link>)}
+                  </div>
+                </section>
               </div>
             </section>
 
@@ -361,13 +304,59 @@ export default function Dashboard() {
             </section>
           </main>
 
-          <aside className="space-y-5 xl:sticky xl:top-[103px] xl:self-start" aria-label="Personal overview">
-            <SmallCalendar selected={selectedDate} onSelect={setSelectedDate} />
-            <section className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-100 dark:bg-[#17243a] dark:ring-slate-700/70"><div className="flex items-center justify-between"><h3 className="text-sm font-extrabold">Your day at a glance</h3><UiIcon name="routine" size={20} className="text-blue-600 dark:text-blue-300" /></div><p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p><div className="mt-5 flex items-end gap-3"><span className="text-4xl font-extrabold text-[#0757ce] dark:text-blue-300">{studentSection ? selectedClasses.length : '—'}</span><span className="pb-1 text-xs text-slate-500 dark:text-slate-400">scheduled classes</span></div><div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-700"><p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Your routine</p><p className="mt-1 text-sm font-extrabold">{studentSection ? `Section ${studentSection}${studentLab ? ` · ${studentLab}` : ''}` : 'Not configured'}</p></div></section>
-            <section className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-100 dark:bg-[#17243a] dark:ring-slate-700/70"><h3 className="text-sm font-extrabold">Quick access</h3><div className="mt-4 space-y-2"><Link to="/events" className="flex items-center gap-3 rounded-xl bg-rose-50 px-3 py-3 text-xs font-semibold text-slate-700 transition hover:bg-rose-100 dark:bg-rose-500/10 dark:text-slate-200 dark:hover:bg-rose-500/20"><UiIcon name="events" size={20} className="text-rose-600 dark:text-rose-300" />Browse campus events<span className="ml-auto">→</span></Link><Link to="/internships" className="flex items-center gap-3 rounded-xl bg-emerald-50 px-3 py-3 text-xs font-semibold text-slate-700 transition hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-slate-200 dark:hover:bg-emerald-500/20"><UiIcon name="internship" size={20} className="text-emerald-600 dark:text-emerald-300" />Find an internship<span className="ml-auto">→</span></Link><Link to="/chatbot" className="flex items-center gap-3 rounded-xl bg-violet-50 px-3 py-3 text-xs font-semibold text-slate-700 transition hover:bg-violet-100 dark:bg-violet-500/10 dark:text-slate-200 dark:hover:bg-violet-500/20"><UiIcon name="ai" size={20} className="text-violet-600 dark:text-violet-300" />Ask Campus AI<span className="ml-auto">→</span></Link></div></section>
-          </aside>
-        </div>
-      </div>
+          
+<aside
+  className="space-y-5 xl:sticky xl:top-[103px] xl:self-start"
+  aria-label="Personal overview"
+>
+  <SmallCalendar
+    selected={selectedDate}
+    onSelect={setSelectedDate}
+  />
+
+  <section className="rounded-[24px] bg-white p-5 shadow-sm ring-1 ring-slate-100 dark:bg-[#17243a] dark:ring-slate-700/70">
+    <div className="flex items-center justify-between">
+      <h3 className="text-sm font-extrabold">
+        Your day at a glance
+      </h3>
+      <UiIcon
+        name="routine"
+        size={20}
+        className="text-blue-600 dark:text-blue-300"
+      />
     </div>
-  )
+
+    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+      {selectedDate.toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      })}
+    </p>
+
+    <div className="mt-5 flex items-end gap-3">
+      <span className="text-4xl font-extrabold text-[#0757ce] dark:text-blue-300">
+        {studentSection ? selectedClasses.length : '—'}
+      </span>
+      <span className="pb-1 text-xs text-slate-500 dark:text-slate-400">
+        scheduled classes
+      </span>
+    </div>
+
+    <div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-700">
+      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+        Your routine
+      </p>
+      <p className="mt-1 text-sm font-extrabold">
+        {studentSection
+          ? `Section ${studentSection}${studentLab ? ` · ${studentLab}` : ''}`
+          : 'Not configured'}
+      </p>
+    </div>
+  </section>
+</aside>
+</div>
+</div>
+)
+
 }
