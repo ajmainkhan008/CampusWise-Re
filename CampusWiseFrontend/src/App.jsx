@@ -27,13 +27,13 @@ import AdminStudents from './pages/AdminStudents'
 function App() {
   return (
     <Routes>
-      {/* Public pages: no CampusWise sidebar */}
+      {/* Public routes — no sidebar */}
       <Route path="/" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/admin/register" element={<AdminRegister />} />
       <Route path="/guest-chat" element={<Chatbot guestMode />} />
 
-      {/* Shared sidebar remains mounted while navigating between these pages */}
+      {/* Student pages — global student sidebar */}
       <Route element={<CampusWiseLayout />}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/routine" element={<RoutinePage />} />
@@ -42,20 +42,19 @@ function App() {
         <Route path="/internships" element={<Internships />} />
         <Route path="/internships/:id" element={<InternshipDetail />} />
         <Route path="/events" element={<Events />} />
+      </Route>
 
-        {/* Existing admin routing and admin permissions are unchanged.
-            Note: AdminLayout may display its own secondary navigation. */}
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminPanel />} />
-          <Route path="internships" element={<AdminInternships />} />
-          <Route path="events" element={<AdminEvents />} />
-          <Route path="routine" element={<AdminRoutine />} />
-          <Route path="documents" element={<AdminDocuments />} />
-          <Route path="feedback" element={<AdminFeedback />} />
-          <Route path="unanswered" element={<AdminUnanswered />} />
-          <Route path="requests" element={<AdminRequests />} />
-          <Route path="students" element={<AdminStudents />} />
-        </Route>
+      {/* Admin pages — original admin layout only, no student sidebar */}
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<AdminPanel />} />
+        <Route path="internships" element={<AdminInternships />} />
+        <Route path="events" element={<AdminEvents />} />
+        <Route path="routine" element={<AdminRoutine />} />
+        <Route path="documents" element={<AdminDocuments />} />
+        <Route path="feedback" element={<AdminFeedback />} />
+        <Route path="unanswered" element={<AdminUnanswered />} />
+        <Route path="requests" element={<AdminRequests />} />
+        <Route path="students" element={<AdminStudents />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" />} />
