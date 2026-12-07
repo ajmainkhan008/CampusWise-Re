@@ -38,3 +38,8 @@ typing-inspection==0.4.5
 typing_extensions==4.16.0
 urllib3==2.8.0
 websockets==17.4
+APScheduler
+django-apscheduler
+google-api-python-client
+google-auth-oauthlib
+openpyxl
