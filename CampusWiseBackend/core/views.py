@@ -55,8 +55,7 @@ from services.gemini_extraction import (
 from services.gmail_sync import sync_gmail_internships
 
 from .event_import import (
-    OFFICIAL_EVENT_SOURCES,
-    collect_official_event_sources,
+    collect_configured_facebook_page,
     create_event_draft,
 )
 
@@ -468,9 +467,9 @@ class EventImportDraftListView(APIView):
     def post(self, request):
         source = request.data.get('source') or 'manual'
 
-        if source not in {'manual', *OFFICIAL_EVENT_SOURCES.keys()}:
+        if source != 'manual':
             return Response(
-                {'source': 'Choose a supported official source or manual import.'},
+                {'source': 'Only manual pasted-post imports are supported here.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -488,10 +487,7 @@ class EventImportDraftListView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        source_url = (
-            request.data.get('source_url')
-            or OFFICIAL_EVENT_SOURCES.get(source, '')
-        )
+        source_url = request.data.get('source_url') or ''
 
         if source_url:
             if not isinstance(source_url, str) or len(source_url) > 1000:
@@ -508,12 +504,25 @@ class EventImportDraftListView(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+        if not raw_text.strip():
+            return Response(
+                {
+                    'raw_text': (
+                        'Paste the post text to import it manually. '
+                        'Link-only Facebook scraping is disabled; use Collect Now '
+                        'for the configured page.'
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         try:
-            draft = create_event_draft(
+            draft, created = create_event_draft(
                 raw_text=raw_text,
                 source=source,
                 source_url=source_url,
                 created_by=request.user,
+                return_created=True,
             )
 
         except ValueError as error:
@@ -524,7 +533,11 @@ class EventImportDraftListView(APIView):
 
         return Response(
             EventImportDraftSerializer(draft).data,
-            status=status.HTTP_201_CREATED
+            status=(
+                status.HTTP_201_CREATED
+                if created
+                else status.HTTP_200_OK
+            )
         )
 
 
@@ -686,7 +699,7 @@ class EventCollectionView(APIView):
         )
 
     def post(self, request):
-        logs = collect_official_event_sources()
+        logs = collect_configured_facebook_page()
 
         return Response(
             CollectionLogSerializer(logs, many=True).data

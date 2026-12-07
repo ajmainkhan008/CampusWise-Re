@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import api from '../services/api'
 
 function AdminInternships() {
+  const GMAIL_CREDENTIALS_ERROR = 'Gmail OAuth credentials file was not found.'
+
   const [stats, setStats] = useState({
     total_internships: 0,
     published_internships: 0,
@@ -35,6 +37,7 @@ function AdminInternships() {
   // Gmail connection and synchronization states
   const [gmailConnecting, setGmailConnecting] = useState(false)
   const [gmailSyncing, setGmailSyncing] = useState(false)
+  const [gmailNotice, setGmailNotice] = useState('')
 
   const [selectedDraft, setSelectedDraft] = useState(null)
   const [reviewFields, setReviewFields] = useState({
@@ -102,6 +105,7 @@ function AdminInternships() {
   const handleConnectGmail = async () => {
     setGmailConnecting(true)
     setError('')
+    setGmailNotice('')
     setSuccessMsg('')
 
     try {
@@ -116,10 +120,17 @@ function AdminInternships() {
     } catch (err) {
       console.error('Gmail connection error:', err)
 
-      setError(
+      const message =
         err.response?.data?.error ||
         'Failed to connect Gmail. Please try again.'
-      )
+
+      if (message === GMAIL_CREDENTIALS_ERROR) {
+        setGmailNotice(
+          'Gmail OAuth credentials are not configured yet. Paste-importing CDC notices will continue to work normally.'
+        )
+      } else {
+        setError(message)
+      }
 
       setGmailConnecting(false)
     }
@@ -129,6 +140,7 @@ function AdminInternships() {
   const handleSyncGmail = async () => {
     setGmailSyncing(true)
     setError('')
+    setGmailNotice('')
     setSuccessMsg('')
 
     try {
@@ -156,10 +168,17 @@ function AdminInternships() {
     } catch (err) {
       console.error('Gmail synchronization error:', err)
 
-      setError(
+      const message =
         err.response?.data?.error ||
         'Gmail synchronization failed. Please check the backend terminal.'
-      )
+
+      if (message === GMAIL_CREDENTIALS_ERROR) {
+        setGmailNotice(
+          'Gmail OAuth credentials are not configured yet. Paste-importing CDC notices will continue to work normally.'
+        )
+      } else {
+        setError(message)
+      }
     } finally {
       setGmailSyncing(false)
     }
@@ -421,6 +440,16 @@ function AdminInternships() {
           </button>
         ))}
       </div>
+
+      {gmailNotice && (
+        <div
+          role="status"
+          className="mb-5 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
+        >
+          <p className="font-semibold">Gmail setup notice</p>
+          <p className="mt-1">{gmailNotice}</p>
+        </div>
+      )}
 
       {error && (
         <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">

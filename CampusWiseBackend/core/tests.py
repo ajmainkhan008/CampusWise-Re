@@ -991,19 +991,195 @@ class EventModuleTests(TestCase):
         self.client.force_authenticate(user=self.student)
         self.assertEqual(len(self.client.get('/api/events/').data), 1)
 
-    @patch(
-        'core.event_import.requests.get',
-        side_effect=lambda *args, **kwargs: MagicMock(
-            status_code=403,
-            text='Please log in to Facebook',
-        ),
-    )
-    def test_blocked_facebook_collection_is_logged(self, mock_get):
+    def test_structured_data_is_saved_on_event_draft(self):
         self.client.force_authenticate(user=self.admin)
-        response = self.client.post('/api/events/admin/collect/', {}, format='json')
+        post_text = (
+            'Title: Campus Tech Day\n'
+            'Description: A student technology event.\n'
+            '[Structured Data]\n'
+            'Type: Conference\n'
+            'Start: 2026-12-08T10:00:00+06:00\n'
+            'End: 2026-12-08T16:00:00+06:00\n'
+            'Location: DIU Auditorium\n'
+            'Fee: BDT 100\n'
+            'Registration: https://example.com/register\n'
+            'Tags: technology, students'
+        )
+
+        response = self.client.post(
+            '/api/events/admin/drafts/',
+            {'raw_text': post_text, 'source': 'manual'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        draft = EventImportDraft.objects.get(pk=response.data['id'])
+        self.assertEqual(draft.title, 'Campus Tech Day')
+        self.assertEqual(draft.location, 'DIU Auditorium')
+        self.assertEqual(draft.registration_url, 'https://example.com/register')
+        self.assertEqual(
+            draft.extracted_data['Start'],
+            '2026-12-08T10:00:00+06:00',
+        )
+        self.assertEqual(
+            draft.extracted_data['End'],
+            '2026-12-08T16:00:00+06:00',
+        )
+        self.assertEqual(draft.extracted_data['Type'], 'Conference')
+        self.assertEqual(draft.extracted_data['Fee'], 'BDT 100')
+        self.assertEqual(
+            draft.extracted_data['Registration'],
+            'https://example.com/register',
+        )
+        self.assertEqual(
+            draft.extracted_data['Tags'],
+            ['technology', 'students'],
+        )
+        self.assertEqual(
+            response.data['extracted_data']['Location'],
+            'DIU Auditorium',
+        )
+        self.assertEqual(draft.extraction_status, 'success')
+
+    def test_duplicate_manual_post_returns_existing_draft(self):
+        self.client.force_authenticate(user=self.admin)
+        payload = {
+            'raw_text': (
+                'Title: Duplicate-safe event\n'
+                'Description: Same post content.\n'
+                '[Structured Data]\n'
+                'Start: 2026-12-08T10:00:00+06:00'
+            ),
+            'source': 'manual',
+        }
+
+        first = self.client.post(
+            '/api/events/admin/drafts/',
+            payload,
+            format='json',
+        )
+        second = self.client.post(
+            '/api/events/admin/drafts/',
+            payload,
+            format='json',
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data['id'], second.data['id'])
+        self.assertEqual(EventImportDraft.objects.count(), 1)
+
+    @patch('core.event_import.requests.get')
+    def test_link_only_manual_import_does_not_fetch_any_page(self, mock_get):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            '/api/events/admin/drafts/',
+            {
+                'raw_text': '',
+                'source': 'manual',
+                'source_url': 'https://www.facebook.com/share/1EtJPydCbn/',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('Paste the post text', response.data['raw_text'])
+        self.assertEqual(EventImportDraft.objects.count(), 0)
+        self.assertEqual(CollectionLog.objects.count(), 0)
+        mock_get.assert_not_called()
+
+    @patch.dict('os.environ', {
+        'FB_PAGE_ID': '61587251168310',
+        'FB_PAGE_URL': 'https://www.facebook.com/share/1EtJPydCbn/',
+        'FB_ACCESS_TOKEN': 'test-page-access-token',
+    })
+    @patch('core.event_import.requests.get')
+    def test_graph_collection_targets_only_configured_page_and_deduplicates(
+        self,
+        mock_get,
+    ):
+        graph_response = MagicMock(status_code=200)
+        graph_response.json.return_value = {
+            'data': [{
+                'id': '61587251168310_12345',
+                'message': (
+                    'Title: Configured page meetup\n'
+                    'Description: A meetup from the configured page.\n'
+                    'Start: 2026-12-10T10:00:00+06:00'
+                ),
+                'permalink_url': (
+                    'https://www.facebook.com/61587251168310/posts/12345'
+                ),
+            }],
+        }
+        mock_get.return_value = graph_response
+        self.client.force_authenticate(user=self.admin)
+
+        first = self.client.post(
+            '/api/events/admin/collect/',
+            {},
+            format='json',
+        )
+        second = self.client.post(
+            '/api/events/admin/collect/',
+            {},
+            format='json',
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(first.data), 1)
+        self.assertEqual(
+            first.data[0]['source'],
+            'Configured Facebook Page (61587251168310)',
+        )
+        self.assertEqual(first.data[0]['status'], 'succeeded')
+        self.assertEqual(first.data[0]['drafts_created'], 1)
+        self.assertEqual(
+            CollectionLog.objects.order_by('-pk').first().duplicates,
+            1,
+        )
+        draft = EventImportDraft.objects.get()
+        self.assertEqual(draft.source_name, 'facebook')
+        self.assertEqual(draft.source_item_id, '61587251168310_12345')
+        self.assertEqual(mock_get.call_count, 2)
+        for call in mock_get.call_args_list:
+            self.assertEqual(
+                call.args[0],
+                'https://graph.facebook.com/61587251168310/posts',
+            )
+            self.assertEqual(
+                call.kwargs['headers']['Authorization'],
+                'Bearer test-page-access-token',
+            )
+            self.assertEqual(
+                call.kwargs['params']['fields'],
+                'id,message,created_time,permalink_url,'
+                'attachments{title,description,url}',
+            )
+            self.assertNotIn('test-page-access-token', call.args[0])
+            self.assertNotIn(
+                'access_token',
+                call.kwargs['params'],
+            )
+        self.assertEqual(CollectionLog.objects.count(), 2)
+
+    @patch.dict('os.environ', {
+        'FB_PAGE_ID': '61587251168310',
+        'FB_PAGE_URL': 'https://www.facebook.com/share/1EtJPydCbn/',
+        'FB_ACCESS_TOKEN': '',
+    })
+    @patch('core.event_import.requests.get')
+    def test_missing_page_token_creates_clear_blocked_log(self, mock_get):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            '/api/events/admin/collect/',
+            {},
+            format='json',
+        )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(mock_get.call_count, 3)
-        self.assertEqual(len(response.data), 3)
-        self.assertTrue(all(log['status'] == 'blocked' for log in response.data))
-        self.assertEqual(CollectionLog.objects.filter(status='blocked').count(), 3)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['status'], 'blocked')
+        self.assertIn('FB_ACCESS_TOKEN', response.data[0]['message'])
+        mock_get.assert_not_called()

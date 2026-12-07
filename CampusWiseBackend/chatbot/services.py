@@ -1,7 +1,11 @@
 
 import re
 
-from sentence_transformers import SentenceTransformer
+try:
+    from sentence_transformers import SentenceTransformer
+except ImportError:
+    SentenceTransformer = None
+
 from pypdf import PdfReader
 
 from .models import DocumentChunk
@@ -12,6 +16,11 @@ _embedding_model = None
 
 def get_embedding_model():
     global _embedding_model
+
+    if SentenceTransformer is None:
+        raise ImportError(
+            'sentence-transformers is required to process document embeddings.'
+        )
 
     if _embedding_model is None:
         _embedding_model = SentenceTransformer(

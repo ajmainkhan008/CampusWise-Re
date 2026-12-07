@@ -121,16 +121,26 @@ function Events() {
                     {event.ends_at && <p>⏰ Ends {formatDate(event.ends_at)}</p>}
                     <p>📍 {event.location || 'DIU Campus'}</p>
                   </div>
-                  {!dateOver && event.registration_url && (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {!dateOver && event.registration_url && (
+                      <a
+                        href={event.registration_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                      >
+                        Register
+                      </a>
+                    )}
                     <a
-                      href={event.registration_url}
+                      href="https://www.facebook.com/share/1EtJPydCbn/"
                       target="_blank"
-                      rel="noreferrer"
-                      className="mt-4 inline-flex rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                      rel="noopener noreferrer"
+                      className="inline-flex rounded-lg bg-blue-100 px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-200"
                     >
-                      Register
+                      Facebook
                     </a>
-                  )}
+                  </div>
                 </article>
               )
             })}

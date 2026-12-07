@@ -14,7 +14,6 @@ function AdminEvents() {
   const [success, setSuccess] = useState('')
   const [postText, setPostText] = useState('')
   const [sourceUrl, setSourceUrl] = useState('')
-  const [source, setSource] = useState('manual')
 
   const emptyForm = {
     title: '',
@@ -254,7 +253,7 @@ function AdminEvents() {
       setCollectionLogs((previous) => [...response.data, ...previous])
       setSuccess('Facebook collection finished. Review the log below.')
     } catch (err) {
-      setError(formatApiError(err, 'Could not collect public Facebook posts.'))
+      setError(formatApiError(err, 'Could not collect from the configured Facebook page.'))
     } finally {
       setCollecting(false)
     }
@@ -264,16 +263,25 @@ function AdminEvents() {
     e.preventDefault()
     setError('')
     setSuccess('')
+    if (!postText.trim()) return
+
     try {
       const response = await api.post('/events/admin/drafts/', {
         raw_text: postText,
-        source,
         source_url: sourceUrl,
       })
-      setDrafts((previous) => [toDraftForm(response.data), ...previous])
+      if (response.status === 201) {
+        setDrafts((previous) => [toDraftForm(response.data), ...previous])
+      } else {
+        await fetchDrafts()
+      }
       setPostText('')
       setSourceUrl('')
-      setSuccess('Post saved as a pending event draft.')
+      setSuccess(
+        response.status === 200
+          ? 'Duplicate post detected; the existing draft was kept.'
+          : 'Post saved as a pending event draft.'
+      )
     } catch (err) {
       setError(formatApiError(err, 'Could not create an event draft.'))
     }
@@ -520,11 +528,11 @@ function AdminEvents() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-              Collect and Import Event Posts
+              Collect from the Configured Facebook Page
             </h3>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Checks the public SWE, SEC, and DIU Facebook pages without API
-              tokens. Facebook may block unauthenticated access.
+              Uses the configured Facebook Page ID and access token through
+              Meta Graph API. Paste post text below if collection is unavailable.
             </p>
           </div>
           <button
@@ -533,39 +541,22 @@ function AdminEvents() {
             disabled={collecting}
             className="rounded-lg bg-indigo-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
           >
-            {collecting ? 'Collecting...' : 'Collect Events Now'}
+            {collecting ? 'Collecting...' : 'Collect Configured Page Now'}
           </button>
         </div>
 
         <form onSubmit={importPastedPost} className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Post Source
-              </label>
-              <select
-                value={source}
-                onChange={(event) => setSource(event.target.value)}
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              >
-                <option value="manual">Manual / Pasted Post</option>
-                <option value="swe">SWE Facebook</option>
-                <option value="sec">SEC Facebook</option>
-                <option value="diu">DIU Facebook</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Post Link
-              </label>
-              <input
-                type="url"
-                value={sourceUrl}
-                onChange={(event) => setSourceUrl(event.target.value)}
-                placeholder="https://www.facebook.com/..."
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
-            </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Source Link (optional)
+            </label>
+            <input
+              type="url"
+              value={sourceUrl}
+              onChange={(event) => setSourceUrl(event.target.value)}
+              placeholder="https://www.facebook.com/..."
+              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
           </div>
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -575,7 +566,7 @@ function AdminEvents() {
               rows={4}
               value={postText}
               onChange={(event) => setPostText(event.target.value)}
-              placeholder="Paste the public event post text here..."
+              placeholder="Paste the event post text here..."
               className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>

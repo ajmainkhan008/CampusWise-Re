@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 internship_scrap/gmail-token.json
 internship_scrap/gmail-oauth-client.json
+CampusWiseBackend/internship_scrap/gmail-token.json
+CampusWiseBackend/internship_scrap/gmail-oauth-client.json

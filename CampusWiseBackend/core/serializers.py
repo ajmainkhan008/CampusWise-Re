@@ -299,6 +299,8 @@ class EventImportDraftSerializer(serializers.ModelSerializer):
             'ends_at',
             'location',
             'registration_url',
+            'extracted_data',
+            'extraction_status',
             'raw_text',
             'source',
             'source_url',
@@ -312,6 +314,8 @@ class EventImportDraftSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             'id',
+            'extracted_data',
+            'extraction_status',
             'raw_text',
             'source',
             'source_url',

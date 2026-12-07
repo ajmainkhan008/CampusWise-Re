@@ -4,6 +4,7 @@ import os
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from django.conf import settings
+from django_apscheduler.jobstores import DjangoJobStore
 
 logger = logging.getLogger(__name__)
 
@@ -22,10 +23,12 @@ def start():
         return
 
     scheduler = BackgroundScheduler(
-        timezone=settings.TIME_ZONE
+        jobstores={'default': DjangoJobStore()},
+        timezone=settings.TIME_ZONE,
     )
 
     from core.internschedulertasks import sync_gmail_internships
+    from core.event_import import collect_configured_facebook_page
 
     scheduler.add_job(
         sync_gmail_internships,
@@ -36,14 +39,23 @@ def start():
         max_instances=1,
         coalesce=True,
     )
+    scheduler.add_job(
+        collect_configured_facebook_page,
+        trigger='interval',
+        hours=24,
+        id='facebook_event_collection',
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
 
     scheduler.start()
 
     print(
         '\n============================================'
-        '\nCampusWise Gmail Scheduler Started!'
+        '\nCampusWise Scheduler Started!'
         '\nAutomatic Gmail synchronization: Every 12 hours'
-        '\nNext scheduled execution: 12 hours after startup'
+        '\nAutomatic configured Facebook page collection: Every 24 hours'
         '\n============================================\n',
         flush=True
     )
