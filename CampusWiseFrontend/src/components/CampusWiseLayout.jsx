@@ -1,13 +1,8 @@
 
 import { useEffect, useState } from 'react'
 import {
-  NavLink,
-  Link,
-  Outlet,
-  useLocation,
-  useNavigate,
+  NavLink, Link, Outlet, useLocation, useNavigate
 } from 'react-router-dom'
-
 import api from '../services/api'
 import CampusWiseLogo from './CampusWiseLogo'
 import CampusWiseChatLauncher from './CampusWiseChatLauncher'
@@ -15,74 +10,21 @@ import CampusWiseChatLauncher from './CampusWiseChatLauncher'
 function UiIcon({ name, size = 22 }) {
   const paths = {
     menu: <path d="M4 7h16M4 12h16M4 17h16" />,
-    dashboard: (
-      <>
-        <rect x="3" y="3" width="8" height="8" rx="1.5" />
-        <rect x="13" y="3" width="8" height="5" rx="1.5" />
-        <rect x="13" y="10" width="8" height="11" rx="1.5" />
-        <rect x="3" y="13" width="8" height="8" rx="1.5" />
-      </>
-    ),
-    routine: (
-      <>
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M7 3v4M17 3v4M3 10h18M7 14h4M7 17h7" />
-      </>
-    ),
-    ai: (
-      <>
-        <rect x="5" y="7" width="14" height="13" rx="3" />
-        <path d="M12 3v4M9 3h6M2 12v4M22 12v4" />
-        <circle cx="9" cy="13" r="1" />
-        <circle cx="15" cy="13" r="1" />
-        <path d="M9 17c2 1.5 4 1.5 6 0" />
-      </>
-    ),
-    internship: (
-      <>
-        <rect x="3" y="7" width="18" height="14" rx="2" />
-        <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13c6 4 12 4 18 0" />
-      </>
-    ),
-    events: (
-      <>
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M7 3v4M17 3v4M3 10h18" />
-        <path d="m12 13 1 2 2 .3-1.5 1.5.4 2-1.9-1-1.9 1 .4-2L9 15.3l2-.3z" />
-      </>
-    ),
-    profile: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21c0-4.4 3.5-7 8-7s8 2.6 8 7" />
-      </>
-    ),
-    admin: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <circle cx="12" cy="12" r="3" />
-      </>
-    ),
-    logout: (
-      <>
-        <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5" />
-        <path d="M13 8l4 4-4 4M8 12h9" />
-      </>
-    ),
+    dashboard: <><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></>,
+    routine: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h4M7 17h7"/></>,
+    ai: <><rect x="5" y="7" width="14" height="13" rx="3"/><path d="M12 3v4M9 3h6M2 12v4M22 12v4"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/><path d="M9 17c2 1.5 4 1.5 6 0"/></>,
+    internship: <><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13c6 4 12 4 18 0"/></>,
+    events: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><path d="m12 13 1 2 2 .3-1.5 1.5.4 2-1.9-1-1.9 1 .4-2L9 15.3l2-.3z"/></>,
+    profile: <><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.5-7 8-7s8 2.6 8 7"/></>,
+    admin: <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></>,
+    logout: <><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M13 8l4 4-4 4M8 12h9"/></>,
   }
 
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
+    <svg width={size} height={size} viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="1.9"
+      strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true">
       {paths[name] || paths.dashboard}
     </svg>
   )
@@ -128,9 +70,7 @@ export default function CampusWiseLayout() {
       })
       .catch(() => {})
 
-    return () => {
-      active = false
-    }
+    return () => { active = false }
   }, [])
 
   function logout() {
@@ -166,8 +106,6 @@ export default function CampusWiseLayout() {
           --cw-sidebar-width: 78px;
         }
 
-        /* MAIN SIDEBAR */
-
         .cw-app-sidebar {
           position: sticky;
           top: 0;
@@ -175,18 +113,14 @@ export default function CampusWiseLayout() {
           min-width: var(--cw-sidebar-width);
           height: 100vh;
           flex-shrink: 0;
-          transition:
-            width 400ms ease,
-            min-width 400ms ease;
+          transition: width 400ms ease, min-width 400ms ease;
         }
 
         .cw-app-brand {
           overflow: hidden;
           max-height: 180px;
           opacity: 1;
-          transition:
-            max-height 350ms ease,
-            opacity 200ms ease;
+          transition: max-height 350ms ease, opacity 200ms ease;
         }
 
         .cw-app-logo-mark {
@@ -219,9 +153,7 @@ export default function CampusWiseLayout() {
           white-space: nowrap;
           opacity: 1;
           max-width: 195px;
-          transition:
-            max-width 350ms ease,
-            opacity 200ms ease;
+          transition: max-width 350ms ease, opacity 200ms ease;
         }
 
         .cw-app-nav-link {
@@ -234,8 +166,6 @@ export default function CampusWiseLayout() {
           padding: 0 12px;
           border-radius: 12px;
         }
-
-        /* COLLAPSED SIDEBAR */
 
         .cw-shell[data-expanded="false"] .cw-app-label {
           max-width: 0;
@@ -261,8 +191,6 @@ export default function CampusWiseLayout() {
           padding-right: 0;
         }
 
-        /* PAGE CONTENT */
-
         .cw-app-content {
           position: relative;
           isolation: isolate;
@@ -285,11 +213,6 @@ export default function CampusWiseLayout() {
           max-width: 100%;
         }
 
-        /*
-         * SINGLE SIDEBAR BUTTON
-         * Its position is unchanged.
-         */
-
         .cw-layout-toggle {
           position: absolute;
           top: 17px;
@@ -306,9 +229,7 @@ export default function CampusWiseLayout() {
           color: #0757ce;
           box-shadow: 0 3px 12px rgba(0,0,0,.07);
           cursor: pointer;
-          transition:
-            background 200ms ease,
-            transform 200ms ease;
+          transition: background 200ms ease, transform 200ms ease;
         }
 
         .cw-layout-toggle:hover {
@@ -322,38 +243,18 @@ export default function CampusWiseLayout() {
           border-color: #475569;
         }
 
-        /*
-         * EXISTING PAGE HEADERS
-         *
-         * Reserve the left side for the button.
-         */
-
         .cw-page-outlet > div > header {
           min-height: 78px;
           padding-left: 82px !important;
           box-sizing: border-box;
         }
 
-        /*
-         * INTERNSHIPS + EVENTS FIX
-         *
-         * Their white header may use <nav>,
-         * not <header>.
-         *
-         * Move only the header contents to the right.
-         * Keep the hamburger in its original position.
-         */
+        /* Internships and Events header logo spacing */
 
         .cw-internship-page > div > nav:first-of-type,
         .cw-events-page > div > nav:first-of-type,
         .cw-internship-page > div > header:first-of-type,
-        .cw-events-page > div > header:first-of-type {
-          padding-left: 104px !important;
-          box-sizing: border-box;
-        }
-
-        /* Also support a directly rendered page navbar */
-
+        .cw-events-page > div > header:first-of-type,
         .cw-internship-page > nav:first-child,
         .cw-events-page > nav:first-child,
         .cw-internship-page > header:first-child,
@@ -362,23 +263,15 @@ export default function CampusWiseLayout() {
           box-sizing: border-box;
         }
 
-        /*
-         * Prevent the left logo group from shrinking
-         * into the hamburger's reserved space.
-         */
-
         .cw-internship-page nav > div:first-child,
         .cw-events-page nav > div:first-child {
           min-width: 0;
           margin-left: 0;
         }
 
-        /* DASHBOARD LEGACY SIDEBAR */
+        /* Dashboard legacy navigation */
 
-        .cw-dashboard-page > div > aside.fixed {
-          display: none !important;
-        }
-
+        .cw-dashboard-page > div > aside.fixed,
         .cw-dashboard-page > div >
         button[aria-label="Close navigation"] {
           display: none !important;
@@ -389,15 +282,6 @@ export default function CampusWiseLayout() {
           margin-left: 0 !important;
         }
 
-        .cw-dashboard-page
-        button[aria-label="Open navigation menu"],
-        .cw-dashboard-page
-        button[title="Open navigation"] {
-          display: none !important;
-        }
-
-        /* HIDE OLD DUPLICATE NAV BUTTONS */
-
         .cw-page-outlet
         button[aria-label="Open navigation menu"],
         .cw-page-outlet
@@ -405,7 +289,7 @@ export default function CampusWiseLayout() {
           display: none !important;
         }
 
-        /* CAMPUS AI CHAT HISTORY */
+        /* Campus AI chat history */
 
         @media (min-width: 1024px) {
           .cw-chatbot-page >
@@ -465,8 +349,6 @@ export default function CampusWiseLayout() {
             --cw-history-width: 260px;
           }
         }
-
-        /* MOBILE RESPONSIVE */
 
         @media (max-width: 1023px) {
           .cw-shell {
@@ -559,30 +441,26 @@ export default function CampusWiseLayout() {
         className={`
           fixed inset-0 z-50 bg-slate-950/50
           transition-opacity duration-300 lg:hidden
-          ${
-            mobileOpen
-              ? 'opacity-100'
-              : 'pointer-events-none opacity-0'
-          }
+          ${mobileOpen
+            ? 'opacity-100'
+            : 'pointer-events-none opacity-0'}
         `}
       />
 
-      {/* CAMPUSWISE MAIN SIDEBAR */}
+      {/* MAIN SIDEBAR - LIGHT BLUE / DARK NAVY */}
       <aside
         className={`
           cw-app-sidebar z-40
           flex flex-col overflow-x-hidden overflow-y-auto
           bg-gradient-to-b
           from-[#0757ce] to-[#0747b1]
+          dark:from-[#0B1B3A] dark:to-[#071329]
           px-5 py-5 text-white shadow-xl
-          ${
-            mobileOpen
-              ? 'translate-x-0'
-              : '-translate-x-full lg:translate-x-0'
-          }
+          ${mobileOpen
+            ? 'translate-x-0'
+            : '-translate-x-full lg:translate-x-0'}
         `}
       >
-        {/* LOGO */}
         <div className="cw-app-brand mt-1 w-full min-w-0">
           <Link
             to="/dashboard"
@@ -595,10 +473,7 @@ export default function CampusWiseLayout() {
             "
           >
             <div className="cw-app-logo-mark">
-              <CampusWiseLogo
-                size="md"
-                showTagline={false}
-              />
+              <CampusWiseLogo size="md" showTagline={false} />
             </div>
           </Link>
 
@@ -607,7 +482,6 @@ export default function CampusWiseLayout() {
           </p>
         </div>
 
-        {/* WORKSPACE */}
         <p className="
           cw-app-caption mb-3 mt-8
           whitespace-nowrap px-3 text-[10px]
@@ -617,7 +491,6 @@ export default function CampusWiseLayout() {
           Workspace
         </p>
 
-        {/* NAVIGATION */}
         <nav
           aria-label="Main navigation"
           className="min-w-0 space-y-1.5"
@@ -632,14 +505,15 @@ export default function CampusWiseLayout() {
                 cw-app-nav-link group
                 text-base font-bold
                 transition-colors duration-200
-                ${
-                  isActive
-                    ? 'bg-[#FFD447] text-[#18345C] shadow-md'
-                    : 'text-blue-50 hover:bg-[#FFD447]/20 hover:text-white'
-                }
+                ${isActive
+                  ? 'bg-[#FFD447] text-[#18345C] shadow-md'
+                  : 'text-blue-50 hover:bg-[#FFD447]/20 hover:text-white'}
               `}
             >
-              <span className="flex w-6 shrink-0 items-center justify-center transition-transform group-hover:scale-110">
+              <span className="
+                flex w-6 shrink-0 items-center justify-center
+                transition-transform group-hover:scale-110
+              ">
                 <UiIcon name={item.icon} />
               </span>
 
@@ -649,20 +523,16 @@ export default function CampusWiseLayout() {
             </NavLink>
           ))}
 
-          {/* ADMIN */}
           {isAdmin && (
             <NavLink
               to="/admin"
               title="Admin Panel"
               className={({ isActive }) => `
                 cw-app-nav-link group
-                text-base font-bold
-                transition-colors duration-200
-                ${
-                  isActive
-                    ? 'bg-[#FFD447] text-[#18345C] shadow-md'
-                    : 'text-blue-50 hover:bg-[#FFD447]/20'
-                }
+                text-base font-bold transition-colors duration-200
+                ${isActive
+                  ? 'bg-[#FFD447] text-[#18345C] shadow-md'
+                  : 'text-blue-50 hover:bg-[#FFD447]/20'}
               `}
             >
               <span className="flex w-6 shrink-0 items-center justify-center">
@@ -676,7 +546,6 @@ export default function CampusWiseLayout() {
           )}
         </nav>
 
-        {/* LOGOUT */}
         <button
           type="button"
           onClick={logout}
@@ -697,10 +566,8 @@ export default function CampusWiseLayout() {
         </button>
       </aside>
 
-      {/* CONTENT COLUMN */}
+      {/* PAGE CONTENT */}
       <div className="cw-app-content">
-
-        {/* ONLY ONE HAMBURGER - POSITION UNCHANGED */}
         <button
           type="button"
           onClick={toggleSidebar}
@@ -712,7 +579,6 @@ export default function CampusWiseLayout() {
           <UiIcon name="menu" size={23} />
         </button>
 
-        {/* EXISTING PAGE CONTENT */}
         <div
           className={`
             cw-page-outlet
@@ -726,10 +592,7 @@ export default function CampusWiseLayout() {
         </div>
       </div>
 
-      {/* DASHBOARD CHAT LAUNCHER */}
-      {isDashboard && (
-        <CampusWiseChatLauncher />
-      )}
+      {isDashboard && <CampusWiseChatLauncher />}
     </div>
   )
 }
